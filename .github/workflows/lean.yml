@@ -14,9 +14,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the Lean development image
+      - name: Restore Lean image cache
+        id: image
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/lean-image.tar
+          key: lean-image-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-lab/.devcontainer/Dockerfile', 'lean-lab/lean-toolchain') }}
+
+      - name: Load cached Lean image
+        if: steps.image.outputs.cache-hit == 'true'
+        run: docker load --input "$RUNNER_TEMP/lean-image.tar"
+
+      - name: Build and archive the Lean development image
+        if: steps.image.outputs.cache-hit != 'true'
         working-directory: lean-lab
-        run: docker build -f .devcontainer/Dockerfile -t lean-lab:ci .
+        run: |
+          docker build -f .devcontainer/Dockerfile -t lean-lab:ci .
+          docker save --output "$RUNNER_TEMP/lean-image.tar" lean-lab:ci
 
       - name: Build Lake targets and fail on warnings
         working-directory: lean-lab
