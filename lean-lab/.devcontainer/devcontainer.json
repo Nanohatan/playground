@@ -1,0 +1,15 @@
+{
+  "name": "Lean Lab",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/lean-lab,type=bind",
+  "workspaceFolder": "/workspaces/lean-lab",
+  "remoteUser": "lean",
+  "customizations": {
+    "vscode": {
+      "extensions": ["leanprover.lean4"]
+    }
+  }
+}
