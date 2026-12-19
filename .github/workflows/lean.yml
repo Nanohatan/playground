@@ -1,0 +1,30 @@
+name: Lean Proof Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build the Lean development image
+        working-directory: lean-lab
+        run: docker build -f .devcontainer/Dockerfile -t lean-lab:ci .
+
+      - name: Build Lake targets and fail on warnings
+        working-directory: lean-lab
+        run: |
+          docker run --rm --network none \
+            -v "$PWD:/workspace:ro" \
+            lean-lab:ci sh -ec '
+              cp -R /workspace /tmp/lean-lab
+              cd /tmp/lean-lab
+              lake --wfail build
+            '
