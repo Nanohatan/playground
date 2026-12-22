@@ -28,6 +28,10 @@ def connect():
 
 
 def sources():
+    settings = root / "source/settings.txt"
+    if settings.exists():
+        brief = root / "source/rewrite.md"
+        return settings.read_text() + ("\n\n" + brief.read_text() if brief.exists() else "")
     files = sorted(p for p in (root / "source").glob("*") if p.suffix in {".md", ".txt"})
     custom = [p for p in files if p.name != "example.md"]
     return "\n\n".join(p.read_text() for p in custom or files)
@@ -42,7 +46,7 @@ def context(subject: str = "") -> dict:
             SELECT subject,kind,predicate,value,target,scene,status,episode FROM wiki f WHERE version=1 AND scene=(
                 SELECT max(scene) FROM facts WHERE subject=f.subject
                 AND predicate=f.predicate)
-            AND (?='' OR subject=? OR target=?) ORDER BY subject,predicate
+            AND (?='' OR subject=? OR target=?) AND coalesce(status,'') NOT LIKE '旧稿・%' ORDER BY subject,predicate
         """, (subject, subject, subject))
         return dict(source=sources(), revision=scenes[0]["id"] if scenes else -1,
                     last=scenes[0]["body"] if scenes else "",

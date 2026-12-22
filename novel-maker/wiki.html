@@ -20,42 +20,164 @@ p{margin:5px 0}b{margin-right:12px}em{font:12px system-ui;color:#8f482d;backgrou
 summary{cursor:pointer;font-size:13px;color:#766343;margin-top:7px}
 blockquote{margin:10px 0;padding:10px 15px;background:#f5f2e9;border-left:2px solid #b9975e;white-space:pre-wrap}
 .link{display:inline-block;padding:5px 12px;margin:3px;background:#e3ede8;border-radius:4px;font-size:14px}
+.profile,.cards{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:18px}
+.profile section,.cards>div,.node{background:#fffefa;border:1px solid #dedbce;border-radius:8px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.profile section:first-child p{font:600 22px/1.6 "Yu Mincho",serif;color:#155653}
+.profile section:first-child p.muted,.muted{font:15px system-ui;color:#777}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.cards p{font-size:13px;color:#546966}
+.name{display:block;font-weight:600;overflow-wrap:anywhere}
+.tree{max-width:690px}
+.focus{background:#214e4a;color:white;padding:12px 18px;border-radius:7px;font-weight:bold}
+.branch{position:relative;margin-left:20px;padding:10px 0 0 30px}
+.branch:before,.branch:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid #b5ac90}
+.branch:last-child:before{bottom:auto;height:39px}
+.branch:after{top:34px;width:23px;height:9px;border:0;background:#998a67;clip-path:polygon(0 50%,30% 0,30% 40%,100% 40%,100% 60%,30% 60%,30% 100%)}
+.node{padding:10px 16px}.node small{float:right}.node summary{font-size:14px;margin-top:2px;color:#426961}
+.node section{padding:12px 0}.node section small{float:none}
+.opening{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,38%);gap:24px;align-items:start}
+.bio{grid-area:1/2;border:1px solid #adbaa9;background:#fffdf7;border-radius:6px;overflow:hidden}
+.bio h3{background:#204c48;color:white;text-align:center;margin:0;padding:8px;font-family:"Yu Mincho",serif;letter-spacing:.15em}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;font-size:14px}
+dt,dd{padding:9px;margin:0;border-top:1px solid #daded3;overflow-wrap:anywhere}
+dt{background:#e5ece4;color:#224c45;font-weight:600}
+.lead{font-size:17px;line-height:2;margin-top:0}
+.contents{padding:12px 16px;margin-top:18px;border:1px solid #d5d7c9;background:#fdfcf6;counter-reset:chapter}
+.contents b{display:block}
+button{border:none;background:none;cursor:pointer;color:#146563;font:inherit;padding:0}
+button:hover,.peer:hover{text-decoration:underline}
+.contents button{font-size:14px;margin-right:15px;line-height:2.1}
+.contents button:before{counter-increment:chapter;content:counter(chapter) ". ";color:#83663f}
+.cite{font-size:12px;vertical-align:super;padding:0 3px;line-height:1}
+article>p{line-height:2;margin:10px 0}
+article>h3{margin:20px 0 6px;font-size:17px}
+.rel,.event{border-left:2px solid #b4c7bc;padding-left:15px}
+.rel small{display:block;letter-spacing:normal}
+.event{margin:13px 0}
+[id^=ref-],h2{scroll-margin-top:20px}
+@media(max-width:970px){.opening{display:flex;flex-direction:column-reverse;gap:15px}.bio{width:100%}}
+@media(max-width:750px){.profile{grid-template-columns:1fr}.branch{margin-left:8px;padding-left:26px}.node{padding:10px}}
 @media(max-width:750px){main{display:block;padding:16px}aside{position:static;max-height:none}nav{display:flex;overflow:auto;margin-bottom:22px}nav a{white-space:nowrap}input{width:65%}select{width:35%}header{gap:12px}section{padding:13px}}
+.legacy{font-size:14px;color:#536962}.legacy input{width:auto;margin:10px 5px}
 </style>
 <header><strong id="title"></strong><span>物語事典</span></header>
-<main><aside><input type="search" placeholder="名前・呼び名・設定を検索" aria-label="検索"><select aria-label="分類"></select><nav></nav></aside><article></article></main>
+<main><aside><input type="search" placeholder="名前・呼び名・設定を検索" aria-label="検索"><select aria-label="分類"></select><label class="legacy"><input type="checkbox" id="legacy"> 旧稿の参考情報も表示</label><nav></nav></aside><article></article></main>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 const $=s=>document.querySelector(s), {title,rows}=JSON.parse($('#data').textContent);
 document.title=$('#title').textContent=title;
-const current=rows.filter(r=>r.version===1), unique=a=>[...new Set(a)];
+const includeLegacy=new URLSearchParams(location.search).has("legacy");
+$("#legacy").checked=includeLegacy;
+$("#legacy").parentElement.hidden=!rows.some(r=>r.status?.startsWith("旧稿・"));
+$("#legacy").onchange=()=>{location.search=$("#legacy").checked?"?legacy=1":""};
+const current=rows.filter(r=>r.version===1&&(includeLegacy||!r.status?.startsWith("旧稿・"))), unique=a=>[...new Set(a)];
 const names=unique(current.map(r=>r.subject)).sort((a,b)=>score(b)-score(a)||a.localeCompare(b,'ja'));
 function score(n){return current.filter(r=>r.subject===n).length}
 const kind=n=>current.find(r=>r.subject===n).kind;
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const link=(n,label=n,c='link')=>'<a class="'+c+'" href="#'+encodeURIComponent(n)+'">'+esc(label)+'</a>';
+const route=n=>(kind(n)==="人物"?"/character/":"/entry/")+encodeURIComponent(n);
+const link=(n,label=n,c='link')=>'<a class="'+c+'" href="#'+route(n)+'">'+esc(label)+'</a>';
 const types=['すべて',...unique(names.map(kind))];
 $('select').innerHTML=types.map((t,i)=>'<option value="'+i+'">'+esc(t)+' · '+names.filter(n=>!i||kind(n)===t).length+'</option>').join('');
+function entry(r){
+ const source=r.excerpt?'<details><summary>'+esc(r.episode)+' ・ 原文 '+esc(r.lines)+' 行</summary><blockquote>'+esc(r.excerpt)+'</blockquote></details>':'<small>Scene '+r.scene+'</small>';
+ return '<section><b>'+esc(r.predicate)+'</b>'+(r.status&&r.status!=='本文'?'<em>'+esc(r.status)+'</em>':'')+'<p>'+esc(r.value)+'</p>'+source+'</section>';
+}
+function graph(n,incoming){
+ const sources=unique(incoming.map(r=>r.subject));
+ if(!sources.length)return '<h2>関係図</h2><p>ほかの項目からの言及はまだありません。</p>';
+ return '<h2>関係図 <small>言及元 '+sources.length+' 件</small></h2><div class="tree"><div class="focus">'+esc(n)+'</div>'+
+ sources.map(s=>{
+  const edges=incoming.filter(r=>r.subject===s);
+  return '<div class="branch"><div class="node"><small>'+esc(kind(s))+'</small>'+link(s,s,'name')+
+   '<details><summary>'+edges.map(r=>esc(r.predicate)+(r.status&&r.status!=='本文'?' <em>'+esc(r.status)+'</em>':'')).join(' ・ ')+'</summary>'+
+   edges.map(entry).join('')+'</details></div></div>';
+ }).join('')+'</div>';
+}
+/* Main page */
+function biography(n,own,incoming){
+ const refs=[];
+ const byLine=(a,b)=>(a.scene-b.scene)||(parseInt(a.lines)-parseInt(b.lines));
+ const find=p=>own.find(r=>r.predicate===p);
+ function note(r){
+  if(!r)return '';
+  if(!refs.includes(r))refs.push(r);
+  const i=refs.indexOf(r)+1;
+  return '<button class="cite" data-jump="ref-'+i+'" aria-label="出典 '+i+'">['+i+']</button>';
+ }
+ function prose(r){
+  const tag=r.status&&!['本文','要約'].includes(r.status)?'<em>'+esc(r.status)+'</em> ':'';
+  return tag+esc(r.value)+note(r);
+ }
+ const intro=find('概要'), voice=find('一人称');
+ const info=[['一人称',voice],...['正式名','称号','呼び名','身分','家柄','家系','役目','好物'].map(p=>[p,find(p)]).filter(x=>x[1])];
+ const panel='<div class="bio"><h3>プロフィール</h3><dl>'+info.map(([k,r])=>'<dt>'+k+'</dt><dd>'+(r?prose(r):'未確認')+'</dd>').join('')+'</dl></div>';
+ const headings=[];
+ function chapter(label,body){
+  if(!body)return '';
+  const id='part-'+headings.length;
+  headings.push('<button data-jump="'+id+'">'+label+'</button>');
+  return '<h2 id="'+id+'">'+label+'</h2>'+body;
+ }
+ const used=new Set([intro,...info.map(x=>x[1])]);
+ function group(label,keys){
+  const facts=keys.map(find).filter(Boolean);
+  facts.forEach(r=>used.add(r));
+  return chapter(label,facts.length?'<p>'+facts.map(prose).join(' ')+'</p>':label==='基本性格'?'<p class="muted">未確認</p>':'');
+ }
+ const lead=intro?'<p class="lead">'+prose(intro)+'</p>':'';
+ const appearance=group('外見',['外見','容姿','髪','髪色','瞳','服装','身だしなみ']);
+ const character=group('基本性格',['基本性格','兄への対抗心','内心','望み','目的','将来']);
+ const skills=group('能力・特技',['特技','魔法','剣術','能力','憑依の条件']);
+ const past=group('生い立ち・背景',['幼少期','家族','経歴','立場','通学先','成績']);
+ const trivia=group('小ネタ',['趣味','あだ名','呼称','署名','社交']);
+ const events=own.filter(r=>!used.has(r)).sort(byLine);
+ const story=chapter('作中の動向',events.map(r=>'<div class="event"><small>'+esc(r.episode||'Scene '+r.scene)+'</small><p>'+prose(r)+'</p></div>').join(''));
+ const peers=unique([...own.map(r=>r.target),...incoming.map(r=>r.subject)]).filter(x=>x&&names.includes(x)&&kind(x)==='人物'&&x!==n);
+ const relations=chapter('人物関係',peers.map(x=>{
+  const facts=[...own.filter(r=>r.target===x),...incoming.filter(r=>r.subject===x)].sort(byLine);
+  return '<h3>'+link(x,x,'peer')+'</h3>'+facts.map(r=>'<p class="rel"><small>'+esc(r.subject.split('・')[0])+' → '+esc(r.target.split('・')[0])+'</small> '+prose(r)+'</p>').join('');
+ }).join(''));
+ const tree=graph(n,incoming);
+ const notes=chapter('出典',refs.map((r,i)=>'<details id="ref-'+(i+1)+'"><summary>['+(i+1)+'] '+esc(r.episode||'Scene '+r.scene)+(r.lines?'　'+esc(r.lines)+' 行':'')+' ・ '+esc(r.predicate)+'</summary><blockquote>'+esc(r.excerpt||r.value)+'</blockquote></details>').join(''));
+ return '<div class="opening">'+panel+'<div>'+lead+'<div class="contents"><b>目次</b>'+headings.join('')+'</div></div></div>'+
+ appearance+character+skills+past+relations+story+trivia+tree+notes;
+}
+document.addEventListener('click',event=>{
+ const id=event.target.dataset.jump;
+ if(!id)return;
+ const el=document.getElementById(id);
+ if(el.tagName==='DETAILS')el.open=true;
+ el.scrollIntoView({block:'start'});
+});
 function draw(){
  const q=$('input').value.trim().toLowerCase(), k=+$('select').value;
  const list=names.filter(n=>(!k||kind(n)===types[k])&&current.some(r=>r.subject===n&&[n,r.predicate,r.value,r.target].join(' ').toLowerCase().includes(q)));
- const n=list.find(x=>encodeURIComponent(x)===location.hash.slice(1))||list[0];
- $('nav').innerHTML=list.map(x=>link(x,x,x===n?'active':'')).join('');
+ const hash=location.hash.slice(1);
+ const n=names.find(x=>[encodeURIComponent(x),route(x)].includes(hash));
+ $('nav').innerHTML=list.map(x=>link(x,x,x===n?'active':'')).join('')||'該当なし';
  const article=$('article');
- if(!n){article.textContent='該当する項目がありません。';return}
- const own=current.filter(r=>r.subject===n), incoming=current.filter(r=>r.target===n);
- const related=unique([...own.map(r=>r.target),...incoming.map(r=>r.subject)]).filter(x=>names.includes(x));
- function entry(r){
-  const source=r.excerpt?'<details><summary>'+esc(r.episode)+' ・ 原文 '+esc(r.lines)+' 行</summary><blockquote>'+esc(r.excerpt)+'</blockquote></details>':'<small>Scene '+r.scene+'</small>';
-  return '<section><b>'+esc(r.predicate)+'</b>'+(r.status&&r.status!=='本文'?'<em>'+esc(r.status)+'</em>':'')+'<p>'+esc(r.value)+'</p>'+source+'</section>';
+ document.title=(n||'項目一覧')+' ｜ '+title;
+ if(!n){
+  article.innerHTML='<small>INDEX　／　'+list.length+' 件</small><h1>項目一覧</h1><div class="cards">'+list.map(x=>{
+   const first=current.find(r=>r.subject===x&&r.predicate==='一人称');
+   return '<div><small>'+kind(x)+'</small>'+link(x,x,'name')+(kind(x)==='人物'?'<p>一人称　'+esc(first?.value||'未確認')+'</p>':'')+'</div>';
+  }).join('')+'</div>';
+  return;
  }
- const history=rows.filter(r=>r.subject===n&&r.version>1);
- article.innerHTML='<small>'+esc(kind(n))+'　／　'+own.length+' 件の記録</small><h1>'+esc(n)+'</h1>'+
- related.map(x=>link(x)).join('')+'<h2>基本情報と作中の記録</h2>'+own.sort((a,b)=>parseInt(a.lines)-parseInt(b.lines)).map(entry).join('')+
- (incoming.length?'<h2>他の項目からの言及</h2>'+incoming.map(r=>'<p>'+link(r.subject)+' '+esc(r.value)+(r.status&&r.status!=='本文'?' <em>'+esc(r.status)+'</em>':'')+'</p>').join(''):'')+
+ const own=current.filter(r=>r.subject===n), incoming=current.filter(r=>r.target===n);
+ const person=kind(n)==='人物';
+ const related=unique(own.map(r=>r.target)).filter(x=>names.includes(x));
+ const history=rows.filter(r=>r.subject===n&&r.version>1&&(includeLegacy||!r.status?.startsWith("旧稿・")));
+ article.innerHTML='<a href="#/">項目一覧</a>　／　<small>'+esc(kind(n))+'</small><h1>'+esc(n)+'</h1>'+
+ (person?biography(n,own,incoming):related.map(x=>link(x)).join('')+graph(n,incoming)+
+ '<h2>作中の記録</h2>'+own.sort((a,b)=>parseInt(a.lines)-parseInt(b.lines)).map(entry).join(''))+
  (history.length?'<h2>過去の記録</h2>'+history.map(entry).join(''):'');
 }
-$('input').oninput=$('select').onchange=draw;
-window.onhashchange=()=>{$('input').value='';$('select').value='0';draw();window.scrollTo(0,0)};
+$('input').oninput=$('select').onchange=()=>{
+ if(location.hash&&location.hash!=='#/')location.hash='/';
+ draw();
+};
+window.onhashchange=()=>{draw();window.scrollTo(0,0)};
 draw();
 </script></html>
