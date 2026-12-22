@@ -6,6 +6,8 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from rewrite import fetch_context, parse_context
+
 
 class StoryTest(unittest.IsolatedAsyncioTestCase):
     async def test_story(self):
@@ -30,7 +32,24 @@ class StoryTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(path.read_text(), scene["body"])
             async with stdio_client(params) as streams, ClientSession(*streams) as client:
                 await client.initialize()
-                result = (await client.call_tool("context", {})).structuredContent
+                result = parse_context(await client.call_tool("context", {}))
                 self.assertEqual(result["revision"], 1)
                 self.assertEqual(result["facts"][0]["value"], "受信室")
                 self.assertEqual(result["last"], scene["body"])
+
+    async def test_codex_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            params = StdioServerParameters(
+                command="python", args=["server.py", "--read-only"],
+                env={"STORY_ROOT": tmp, "PATH": os.environ["PATH"]},
+            )
+            async with stdio_client(params) as streams, ClientSession(*streams) as client:
+                await client.initialize()
+                self.assertEqual([t.name for t in (await client.list_tools()).tools], ["context"])
+                self.assertFalse((await client.call_tool("context", {})).isError)
+            self.assertFalse((Path(tmp) / "data").exists())
+
+            context = await fetch_context(Path(tmp))
+            self.assertEqual(context["facts"], [])
+            self.assertNotIn("source", context)
+            self.assertFalse((Path(tmp) / "data").exists())
