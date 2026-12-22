@@ -4,7 +4,7 @@
 
 ## 起動
 
-Docker Desktop を起動し、VS Code の Dev Containers 拡張でこの `novel-maker` フォルダを開き、**Dev Containers: Reopen in Container** を実行します。Python、MCP SDK、Claude Code はイメージ内に入ります。初回ビルドにはネット接続が必要です。
+Docker Desktop を起動し、VS Code の Dev Containers 拡張でこの `novel-maker` フォルダを開き、**Dev Containers: Reopen in Container** を実行します。Python、MCP SDK、Codex CLI、Claude Code はイメージ内に入ります。初回ビルドにはネット接続が必要です。
 
 以下はすべてコンテナ内の `/workspaces/novel-maker` で実行します。起動時の自動テストは次のコマンドで再実行できます。
 
@@ -60,3 +60,27 @@ Codex に試作を依頼する場合は、以下の指示を使えます。
 > source/settings.txt を最優先し、source/rewrite.md に沿って日本語で1話試作してください。旧稿の続きにはせず、manuscript/rewrite/ の未使用ファイルに保存してください。DB 登録は行わないでください。
 
 `generate.py` は Claude Code で本編の登録まで行うため、試作には使いません。試作や旧版のバックアップは Git で復元できないので、原稿と一緒に保管してください。
+
+## Codex Luna で改稿する
+
+VS Code でこのフォルダを開き、既存のコンテナは「Dev Containers: Rebuild Container」で作り直します。コンテナ作成時に Codex 用の参照専用 MCP を登録し、自動テストを実行します。コンテナ内の作業場所は `/workspaces/novel-maker` です。
+
+初回は次のコマンドでログインし、表示された URL とコードで認証します。必要に応じて ChatGPT のセキュリティ設定でデバイスコードによるログインを有効にしてください。
+
+```sh
+codex login --device-auth
+codex login status
+codex mcp list
+```
+
+ログイン済みで `story` が一覧にあれば準備完了です。認証情報と設定はコンテナ専用の Docker ボリュームに保存されます。共有端末では終了時に `codex logout` を実行してください。
+
+`source/settings.txt`、`source/rewrite.md`、旧稿の txt 1点を用意します。これらは Git 管理外です。次のコマンドは資料全文を OpenAI に送り、契約の利用枠を消費します。
+
+```sh
+python rewrite.py
+```
+
+既定は `gpt-6-luna` で第1話を試作します。成功すると新規原稿のパスが表示されます。例は `manuscript/rewrite/episode-001-20261222-120000Z.md` です。日時は UTC です。別の話を試す際は執筆指示の対象話を更新してから `python rewrite.py --episode 2` を実行します。モデルは `--model` で変更できます。
+
+このコマンドはプロジェクト単体のマウントに合わせて Git の検出を省略し、Codex を読み取り専用で起動します。保存は Python が行います。Python が読み取り専用 MCP の `context` を先に取得し、本文資料と一緒に Codex に渡します。取得に失敗した場合は生成を開始しません。改稿時のみ Codex 側の story 接続を無効にするため、対話承認は不要です。Claude 用の MCP は従来どおり更新できます。

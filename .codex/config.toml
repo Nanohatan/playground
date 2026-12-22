@@ -1,0 +1,25 @@
+# 推論強度
+model_reasoning_effort = "high"
+
+# 回答の詳しさ
+model_verbosity = "medium"
+
+# 計画モードの推論強度
+plan_mode_reasoning_effort = "high"
+
+# リアルタイムWeb検索
+web_search = "live"
+
+# 作業ディレクトリ内の編集を許可
+sandbox_mode = "workspace-write"
+
+# 権限の拡張が必要な場合に承認を求める
+approval_policy = "on-request"
+
+# シェルからのネットワークアクセス
+[sandbox_workspace_write]
+network_access = false
+
+# ターミナル通知
+[tui]
+notifications = true

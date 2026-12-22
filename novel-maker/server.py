@@ -1,13 +1,15 @@
 import os
 import sqlite3
+import sys
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field
 
 root = Path(os.environ.get("STORY_ROOT", Path(__file__).parent)).resolve()
 mcp = FastMCP("story")
+read_only = __name__ == "__main__" and "--read-only" in sys.argv
 
 
 class Fact(BaseModel):
@@ -20,6 +22,13 @@ class Fact(BaseModel):
 
 
 def connect():
+    if read_only:
+        path = root / "data/story.sqlite"
+        db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) if path.exists() else sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        if not path.exists():
+            db.executescript(Path(__file__).with_name("schema.sql").read_text())
+        return db
     (root / "data").mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(root / "data/story.sqlite")
     db.row_factory = sqlite3.Row
@@ -38,7 +47,7 @@ def sources():
 
 
 @mcp.tool()
-def context(subject: str = "") -> dict:
+def context(subject: str = "") -> dict[str, Any]:
     """設定資料、直近の本文、要約、最新の事実を取得。名前指定時は関係先も検索。"""
     with connect() as db:
         scenes = db.execute("SELECT * FROM scenes ORDER BY id DESC LIMIT 5").fetchall()
@@ -68,7 +77,6 @@ def export():
                 out.write(row["body"])
 
 
-@mcp.tool()
 def submit(revision: int, summary: str, facts: list[Fact], body: str = "") -> int:
     """初回は設定のみ、以後は本文と変更事実を一括登録。revision は context の値。"""
     if str(revision) != os.getenv("STORY_EXPECTED", str(revision)):
@@ -96,4 +104,6 @@ def submit(revision: int, summary: str, facts: list[Fact], body: str = "") -> in
 
 
 if __name__ == "__main__":
+    if not read_only:
+        mcp.tool()(submit)
     mcp.run(transport="stdio")
