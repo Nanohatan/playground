@@ -23,19 +23,12 @@ def connect():
     (root / "data").mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(root / "data/story.sqlite")
     db.row_factory = sqlite3.Row
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS scenes(
-            id INTEGER PRIMARY KEY, body TEXT NOT NULL, summary TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS facts(
-            subject TEXT, kind TEXT, predicate TEXT, value TEXT, target TEXT,
-            scene INTEGER REFERENCES scenes(id),
-            PRIMARY KEY(subject, predicate, scene));
-    """)
+    db.executescript(Path(__file__).with_name("schema.sql").read_text())
     return db
 
 
 def sources():
-    files = sorted((root / "source").glob("*.md"))
+    files = sorted(p for p in (root / "source").glob("*") if p.suffix in {".md", ".txt"})
     custom = [p for p in files if p.name != "example.md"]
     return "\n\n".join(p.read_text() for p in custom or files)
 
@@ -46,7 +39,7 @@ def context(subject: str = "") -> dict:
     with connect() as db:
         scenes = db.execute("SELECT * FROM scenes ORDER BY id DESC LIMIT 5").fetchall()
         facts = db.execute("""
-            SELECT * FROM facts f WHERE scene=(
+            SELECT subject,kind,predicate,value,target,scene,status,episode FROM wiki f WHERE version=1 AND scene=(
                 SELECT max(scene) FROM facts WHERE subject=f.subject
                 AND predicate=f.predicate)
             AND (?='' OR subject=? OR target=?) ORDER BY subject,predicate

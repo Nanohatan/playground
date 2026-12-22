@@ -4,3 +4,4 @@ manuscript/
 source/*
 !source/example.md
 .claude/settings.local.json
+private/

@@ -4,6 +4,7 @@
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/novel-maker,type=bind",
   "workspaceFolder": "/workspaces/novel-maker",
   "remoteUser": "vscode",
+  "forwardPorts": [8765],
   "remoteEnv": {"PATH": "/home/vscode/.local/bin:/opt/novel/bin:${containerEnv:PATH}"},
   "postCreateCommand": "python -m unittest -v"
 }
