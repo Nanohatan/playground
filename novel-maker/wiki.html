@@ -60,7 +60,7 @@ article>h3{margin:20px 0 6px;font-size:17px}
 @media(max-width:750px){main{display:block;padding:16px}aside{position:static;max-height:none}nav{display:flex;overflow:auto;margin-bottom:22px}nav a{white-space:nowrap}input{width:65%}select{width:35%}header{gap:12px}section{padding:13px}}
 .legacy{font-size:14px;color:#536962}.legacy input{width:auto;margin:10px 5px}
 </style>
-<header><strong id="title"></strong><span>物語事典</span></header>
+<header><strong id="title"></strong><span>物語事典</span><a id="editlink" hidden style="margin-left:auto;color:white" href="/edit">執筆室へ ↗</a></header>
 <main><aside><input type="search" placeholder="名前・呼び名・設定を検索" aria-label="検索"><select aria-label="分類"></select><label class="legacy"><input type="checkbox" id="legacy"> 旧稿の参考情報も表示</label><nav></nav></aside><article></article></main>
 <script type="application/json" id="data">__DATA__</script>
 <script>
@@ -157,6 +157,9 @@ function draw(){
  const n=names.find(x=>[encodeURIComponent(x),route(x)].includes(hash));
  $('nav').innerHTML=list.map(x=>link(x,x,x===n?'active':'')).join('')||'該当なし';
  const article=$('article');
+ const editlink=$('#editlink');
+ editlink.hidden=location.protocol==='file:';
+ editlink.href='/edit'+(n?'?subject='+encodeURIComponent(n):'');
  document.title=(n||'項目一覧')+' ｜ '+title;
  if(!n){
   article.innerHTML='<small>INDEX　／　'+list.length+' 件</small><h1>項目一覧</h1><div class="cards">'+list.map(x=>{

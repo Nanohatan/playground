@@ -59,10 +59,9 @@ def load_context(root):
 
 def rewrite(root, model, episode):
     source = root / "source"
-    originals = sorted(p for p in source.glob("*.txt") if p.name != "settings.txt")
-    if len(originals) != 1:
-        raise SystemExit("source/ に設定以外の旧稿 txt を1点置いてください。")
-    files = [source / "settings.txt", source / "rewrite.md", originals[0]]
+    files = [source / "settings.txt", source / "rewrite.md"]
+    if (source / "style.md").is_file():
+        files.append(source / "style.md")
     materials = []
     for path in files:
         if not path.is_file() or not path.stat().st_size:
@@ -70,11 +69,11 @@ def rewrite(root, model, episode):
         materials.append(f"【{path.name}】\n{path.read_text(encoding='utf-8')}")
     context = load_context(root)
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
-    materials.insert(2, "【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
+    materials.append("【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
     prompt = (
         f"第{episode}話を一から書き直す。必要な資料と知識ベースは取得済み。"
         "ツールは呼ばず、以下の資料だけで執筆する。"
-        "settings.txt を最優先に、rewrite.md の方針に従う。旧稿は参考資料として扱う。"
+        "Wikiで確定した編集を最優先に、settings.txt と rewrite.md に従う。style.md は表現だけの参考とし、出来事や人物を採用しない。"
         "保存は呼び出し元が行う。最終回答は見出しから始まるMarkdownの小説本文のみ。\n\n"
         + "\n\n".join(materials)
     )
@@ -84,7 +83,7 @@ def rewrite(root, model, episode):
             ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only",
              "-c", "mcp_servers.story.enabled=false", "--json",
              "-m", model, "-o", str(result), "-"],
-            cwd=root, input=prompt, text=True, stdout=subprocess.DEVNULL,
+            cwd=tmp, input=prompt, text=True, stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
         if process.returncode or not result.is_file():

@@ -14,3 +14,7 @@ CREATE VIEW IF NOT EXISTS wiki AS
 SELECT f.*, e.status, e.episode, e.lines, e.excerpt,
        row_number() OVER(PARTITION BY f.subject,f.predicate ORDER BY f.scene DESC) AS version
 FROM facts f LEFT JOIN evidence e USING(subject,predicate,scene);
+
+CREATE TABLE IF NOT EXISTS edit_log(
+    id INTEGER PRIMARY KEY, edited_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    previous TEXT, updated TEXT NOT NULL);

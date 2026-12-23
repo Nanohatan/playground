@@ -37,13 +37,8 @@ def connect():
 
 
 def sources():
-    settings = root / "source/settings.txt"
-    if settings.exists():
-        brief = root / "source/rewrite.md"
-        return settings.read_text() + ("\n\n" + brief.read_text() if brief.exists() else "")
-    files = sorted(p for p in (root / "source").glob("*") if p.suffix in {".md", ".txt"})
-    custom = [p for p in files if p.name != "example.md"]
-    return "\n\n".join(p.read_text() for p in custom or files)
+    files = [root / "source" / name for name in ("settings.txt", "rewrite.md", "style.md")]
+    return "\n\n".join(f"【{p.name}】\n{p.read_text()}" for p in files if p.is_file())
 
 
 @mcp.tool()
@@ -103,7 +98,16 @@ def submit(revision: int, summary: str, facts: list[Fact], body: str = "") -> in
     return number
 
 
+def apply_edits(snapshot: str, changes: list[Fact]) -> dict[str, int]:
+    """確認済みの設定変更をまとめて反映する。"""
+    from editor import commit
+    with connect() as db:
+        return {"count": commit(db, snapshot, [f.model_dump() for f in changes])}
+
+
 if __name__ == "__main__":
-    if not read_only:
+    if not read_only and "--editor" in sys.argv:
+        mcp.tool()(apply_edits)
+    elif not read_only:
         mcp.tool()(submit)
     mcp.run(transport="stdio")

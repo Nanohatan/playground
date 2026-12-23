@@ -19,7 +19,8 @@ class RewriteTest(unittest.TestCase):
 
             def fake_run(cmd, **kwargs):
                 self.assertIn("read-only", cmd)
-                self.assertIn("book.txt", kwargs["input"])
+                self.assertNotIn("book.txt", kwargs["input"])
+                self.assertNotEqual(kwargs["cwd"], root)
                 self.assertIn("mcp_servers.story.enabled=false", cmd)
                 self.assertIn("港の設定", kwargs["input"])
                 self.assertNotIn("context を呼び", kwargs["input"])

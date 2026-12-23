@@ -1,0 +1,65 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import editor
+import wiki
+
+
+class EditorTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.db = sqlite3.connect(self.root / "story.sqlite")
+        self.addCleanup(self.db.close)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript((editor.BASE / "schema.sql").read_text())
+        self.fact = dict(subject="澪", kind="人物", predicate="一人称", value="私", target=None)
+        with self.db:
+            editor.commit(self.db, editor.snapshot(self.db)[0], [self.fact])
+
+    def test_proposal_and_conflict(self):
+        updated = dict(self.fact, value="僕")
+        with patch("editor.ask", return_value=json.dumps([updated])):
+            proposal = editor.propose(self.db, "一人称を僕に")
+        self.assertEqual(proposal["before"], [self.fact])
+        self.assertEqual(editor.snapshot(self.db)[1][0]["value"], "私")
+        with self.db:
+            editor.commit(self.db, proposal["snapshot"], proposal["changes"])
+        self.assertEqual(editor.snapshot(self.db)[1][0]["value"], "僕")
+        self.assertIn("僕", wiki.render(self.db))
+        with self.assertRaises(ValueError), self.db:
+            editor.commit(self.db, proposal["snapshot"], [self.fact])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM edit_log").fetchone()[0], 2)
+
+    def test_invalid_batch(self):
+        token = editor.snapshot(self.db)[0]
+        with self.assertRaises(ValueError), self.db:
+            editor.commit(self.db, token, [dict(self.fact, value="僕"),
+                                          dict(self.fact, predicate="兄", target="未登録")])
+        self.assertEqual(editor.snapshot(self.db)[0], token)
+
+    def test_style_is_separate(self):
+        token = editor.snapshot(self.db)[0]
+        with patch("editor.ask", return_value="短文を中心にする") as ask:
+            notes = editor.action(self.root, self.db, "/style", {"text": "文体見本"})
+        self.assertNotIn("澪", ask.call_args.args[0])
+        path = self.root / "source/style.md"
+        self.assertFalse(path.exists())
+        editor.action(self.root, self.db, "/style-save", {"text": notes["notes"]})
+        self.assertEqual(path.read_text(), "短文を中心にする")
+        self.assertEqual(editor.snapshot(self.db)[0], token)
+        editor.action(self.root, self.db, "/style-save", {"text": ""})
+        self.assertFalse(path.exists())
+
+    def test_legacy_not_sent(self):
+        with self.db:
+            self.db.execute("UPDATE evidence SET status='旧稿・本文',excerpt='サンプル原文'")
+        with patch("editor.ask", return_value=json.dumps([self.fact])) as ask:
+            editor.propose(self.db, "名前を追加")
+        self.assertNotIn("サンプル原文", ask.call_args.args[0])
+        self.assertNotIn("澪", ask.call_args.args[0])

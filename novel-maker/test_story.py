@@ -53,3 +53,22 @@ class StoryTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(context["facts"], [])
             self.assertNotIn("source", context)
             self.assertFalse((Path(tmp) / "data").exists())
+
+    async def test_confirmed_edit(self):
+        import sqlite3
+        import editor
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "source").mkdir()
+            (root / "source/old.txt").write_text("旧稿本文")
+            with sqlite3.connect(root / "data/story.sqlite") as db:
+                db.row_factory = sqlite3.Row
+                db.executescript((editor.BASE / "schema.sql").read_text())
+                token, _ = editor.snapshot(db)
+            change = dict(subject="澪", kind="人物", predicate="一人称", value="私", target=None)
+            await editor.save(root, token, [change])
+            data = await fetch_context(root)
+            self.assertEqual(data["facts"][0]["value"], "私")
+            self.assertEqual(data["last"], "")

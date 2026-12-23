@@ -1,8 +1,12 @@
 """Build a standalone local wiki or serve its live view inside the Dev Container."""
 import argparse
+import subprocess
+from urllib.parse import urlsplit
+
+import editor
 import json
 import sqlite3
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -24,16 +28,50 @@ def page():
 
 
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path != "/":
-            self.send_error(404)
-            return
-        body = page()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+    def send(self, body, code=200, mime="text/html"):
+        self.send_response(code)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path == "/":
+            return self.send(page())
+        if path == "/edit":
+            notes = root / "source/style.md"
+            raw = json.dumps(notes.read_text() if notes.exists() else "").replace("<", r"\u003c")
+            return self.send((root / "edit.html").read_text().replace("__NOTES__", raw).encode())
+        self.send_error(404)
+
+    def do_POST(self):
+        host = self.headers.get("Host", "")
+        if (host.split(":")[0] not in ("localhost", "127.0.0.1")
+                or self.headers.get("Origin") != "http://" + host
+                or self.headers.get("X-Editor") != "1"
+                or self.headers.get_content_type() != "application/json"):
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 512000:
+                raise ValueError("リクエストのサイズが不正です。")
+            body = json.loads(self.rfile.read(size))
+            with sqlite3.connect(data / "story.sqlite") as db:
+                db.row_factory = sqlite3.Row
+                result = editor.action(root, db, self.path, body)
+            code = 200
+        except json.JSONDecodeError:
+            code, result = 400, {"error": "JSON形式を読み取れません。依頼を具体的にして再試行してください。"}
+        except ValueError as exc:
+            code, result = 400, {"error": str(exc)}
+        except subprocess.TimeoutExpired:
+            code, result = 504, {"error": "処理がタイムアウトしました。"}
+        except Exception as exc:
+            code, result = 500, {"error": f"処理失敗（{type(exc).__name__}）。設定を再確認してください。"}
+        self.send(json.dumps(result).encode(), code, "application/json")
 
 
 if __name__ == "__main__":
@@ -53,4 +91,4 @@ if __name__ == "__main__":
     output.write_bytes(page())
     print(output)
     if args.serve:
-        HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+        ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
