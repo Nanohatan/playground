@@ -1,0 +1,16 @@
+{
+  "name": "shortcut-coach",
+  "displayName": "Shortcut Coach",
+  "version": "0.1.0",
+  "publisher": "playground",
+  "engines": { "vscode": "^1.85.0" },
+  "extensionKind": ["ui"],
+  "main": "./extension.js",
+  "scripts": { "test": "node --test test.js" },
+  "contributes": {
+    "commands": [
+      { "command": "coach.start", "title": "Shortcut Coach: 開始・音声ページを開く" },
+      { "command": "coach.stop", "title": "Shortcut Coach: 停止" }
+    ]
+  }
+}

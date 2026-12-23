@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shortcut Coach</title>
+<style>
+body { background:#102527; color:#effaf6; max-width:38rem; margin:15vh auto; padding:2rem; font:17px/1.7 system-ui }
+header { color:#82e4bf; letter-spacing:.08em }
+h1 { font-size:clamp(24px,4vw,38px); margin:2rem 0 }
+button { border:none; border-radius:10px; padding:.8rem 1.3rem; background:#82e4bf; color:#102527; font:inherit; cursor:pointer }
+p { color:#b3cbca }
+</style>
+<header>SHORTCUT COACH ・ <span id="state">接続中</span></header>
+<h1 id="hint" aria-live="polite">VS Code で単語をダブルクリックしてみましょう。</h1>
+<button id="toggle">音声をオンにする</button>
+<p>このタブを開いたまま VS Code に戻ってください。標準のショートカットを案内します。</p>
+<script>
+const state = document.querySelector("#state");
+const hint = document.querySelector("#hint");
+const toggle = document.querySelector("#toggle");
+const feed = new EventSource("events");
+let enabled = false;
+function speak(text) {
+  if (!enabled) return;
+  speechSynthesis.cancel();
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = "ja-JP";
+  voice.onerror = e => {
+    if (enabled && !["interrupted", "canceled"].includes(e.error))
+      state.textContent = "読み上げエラー " + e.error;
+  };
+  speechSynthesis.speak(voice);
+}
+if (!window.speechSynthesis) {
+  toggle.disabled = true;
+  toggle.textContent = "音声合成に未対応です";
+}
+toggle.onclick = () => {
+  enabled = !enabled;
+  toggle.textContent = enabled ? "音声をオフにする" : "音声をオンにする";
+  if (enabled) speak("音声案内を開始します");
+  else speechSynthesis.cancel();
+};
+feed.onopen = () => state.textContent = "接続済み";
+feed.onmessage = event => {
+  hint.textContent = JSON.parse(event.data);
+  speak(hint.textContent);
+};
+feed.onerror = () => {
+  feed.close();
+  window.speechSynthesis?.cancel();
+  state.textContent = "切断済み。VS Code から再開してください";
+  toggle.disabled = true;
+};
+</script>
+</html>
