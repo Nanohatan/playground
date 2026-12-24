@@ -96,30 +96,100 @@ test("voice page reads streamed hint without network", t => {
   });
 });
 
-test("monitor records metadata, limits history and disposes subscriptions", async () => {
-  const { monitor } = require("./monitor");
+const { monitor } = require("./monitor");
+const monitorDoc = { fileName: "SECRET" };
+const editor = { document: monitorDoc };
+const other = { document: {} };
+const tabs = { opened: [{}], closed: [], changed: [{}, {}] };
+const uris = [{}, {}];
+const events = [
+  ["window", "onDidChangeTextEditorSelection", {
+    textEditor: editor, kind: 2,
+    selections: [{ start: pos(1, 2), end: pos(1, 5), isEmpty: false }],
+  }, "範囲選択", "F1 マウス L2:3–L2:6"],
+  ["window", "onDidChangeTextEditorVisibleRanges", {
+    textEditor: editor, visibleRanges: [{ start: pos(12, 0) }],
+  }, "表示範囲", "F1 L13"],
+  ["window", "onDidChangeActiveTextEditor", other, "文書切替", "F1 → F2"],
+  ["window", "onDidChangeVisibleTextEditors", [editor, other], "表示エディタ", "2件"],
+  ["window", "onDidChangeWindowState", { focused: false }, "ウィンドウ", "離脱"],
+  ["window.tabGroups", "onDidChangeTabs", tabs, "タブ", "開 1 閉 0 変更 2"],
+  ["window.tabGroups", "onDidChangeTabGroups", tabs, "グループ", "開 1 閉 0 変更 2"],
+  ["workspace", "onDidChangeTextDocument", {
+    document: monitorDoc, contentChanges: [
+      { text: "abc", rangeLength: 1, range: { start: pos(3, 1) } },
+      { text: "🌙", rangeLength: 2, range: { start: pos(1, 0) } },
+    ],
+  }, "編集", "F1 L4  +5 −3  2箇所"],
+  ["workspace", "onDidOpenTextDocument", other.document, "読込", "F2"],
+  ["workspace", "onDidCloseTextDocument", monitorDoc, "解放", "F1"],
+  ["workspace", "onDidSaveTextDocument", monitorDoc, "保存", "F1"],
+  ["workspace", "onDidCreateFiles", { files: uris }, "作成", "2件"],
+  ["workspace", "onDidDeleteFiles", { files: uris }, "削除", "2件"],
+  ["workspace", "onDidRenameFiles", { files: [{ oldUri: uris[0], newUri: uris[1] }] }, "名前変更", "1件"],
+  ["languages", "onDidChangeDiagnostics", { uris }, "診断更新", "対象 2件  エラー 1 警告 2"],
+  ["debug", "onDidChangeBreakpoints", { added: [], removed: [{}], changed: [{}, {}] },
+    "ブレークポイント", "追加 0 削除 1 変更 2"],
+  ["debug", "onDidStartDebugSession", {}, "デバッグ開始"],
+  ["debug", "onDidTerminateDebugSession", {}, "デバッグ終了"],
+  ["tasks", "onDidStartTask", {}, "タスク開始"],
+  ["tasks", "onDidEndTask", {}, "タスク終了"],
+  ["tasks", "onDidEndTaskProcess", { exitCode: 0 }, "プロセス終了", "終了コード 0"],
+  ["window", "onDidChangeActiveTerminal", undefined, "アクティブ端末変更"],
+  ["window", "onDidOpenTerminal", {}, "端末開始"],
+  ["window", "onDidCloseTerminal", {}, "端末終了"],
+  ["window", "onDidStartTerminalShellExecution", { execution: { commandLine: "SECRET" } }, "コマンド開始"],
+  ["window", "onDidEndTerminalShellExecution", { exitCode: undefined }, "コマンド終了", "終了コード 不明"],
+];
+
+function setupMonitor(notify = () => {}) {
   const callbacks = new Map();
-  const doc = { fileName: "SECRET" };
-  const api = new Proxy({ activeTextEditor: { document: doc } }, {
-    get(target, name) {
-      if (name === "tabGroups") return api;
-      if (!name.startsWith("onDid")) return target[name];
-      return fn => {
-        callbacks.set(name, fn);
-        return { dispose: () => callbacks.delete(name) };
-      };
+  const api = {
+    window: { activeTextEditor: editor, tabGroups: {} },
+    workspace: {}, debug: {}, tasks: {},
+    languages: {
+      getDiagnostics(uri) {
+        if (uri === uris[0]) return [{ severity: 0 }, { severity: 1 }];
+        assert.equal(uri, uris[1]);
+        return [{ severity: 1 }, { severity: 2 }];
+      },
     },
-  });
-  let sent;
-  const m = monitor({
-    window: api, workspace: api, languages: api, debug: api, tasks: api,
-    TextEditorSelectionChangeKind: { Mouse: 1, Keyboard: 2, Command: 3 },
+    DiagnosticSeverity: { Error: 0, Warning: 1 },
+    TextEditorSelectionChangeKind: { Keyboard: 1, Mouse: 2, Command: 3 },
     TextDocumentChangeReason: { Undo: 1, Redo: 2 },
-  }, state => sent = JSON.stringify(state));
+  };
+  for (const [scope, name] of events) {
+    const owner = scope.split(".").reduce((obj, key) => obj[key], api);
+    owner[name] = fn => {
+      assert.ok(!callbacks.has(name), "二重購読 " + name);
+      callbacks.set(name, fn);
+      return { dispose: () => callbacks.delete(name) };
+    };
+  }
+  return { callbacks, m: monitor(api, notify) };
+}
+
+for (const [scope, name, payload, type, detail = ""] of events) {
+  test(scope + "." + name, t => {
+    const { callbacks, m } = setupMonitor();
+    t.after(() => m.dispose());
+    assert.ok(callbacks.has(name), "未購読 " + name);
+    callbacks.get(name)(payload);
+    assert.equal(m.state.total, 1);
+    assert.deepEqual(m.state.counts, { [type]: 1 });
+    assert.equal(m.state.log.length, 1);
+    const row = m.state.log[0];
+    assert.deepEqual({ type: row.type, detail: row.detail }, { type, detail });
+  });
+}
+
+test("monitor records metadata, limits history and disposes subscriptions", async () => {
+  let sent;
+  const { callbacks, m } = setupMonitor(state => sent = JSON.stringify(state));
   assert.equal(callbacks.size, 26);
   for (const kind of [1,2,3,undefined]) {
     callbacks.get("onDidChangeTextEditorSelection")({
-      textEditor: api.activeTextEditor, kind,
+      textEditor: editor, kind,
       selections: [{ start: pos(0,0), end: pos(0,3), isEmpty: false }],
     });
   }
@@ -127,7 +197,7 @@ test("monitor records metadata, limits history and disposes subscriptions", asyn
   callbacks.get("onDidChangeActiveTextEditor")({ document: {} });
   assert.equal(m.state.files[0].detail, "F1 → F2");
   for (let i = 0; i < 160; i++) callbacks.get("onDidChangeTextDocument")({
-    document: doc, reason: 1, contentChanges: [
+    document: monitorDoc, reason: 1, contentChanges: [
       { text: "SECRET", rangeLength: 2, range: { start: pos(4,1) } },
     ],
   });
