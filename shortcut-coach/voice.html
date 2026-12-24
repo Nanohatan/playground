@@ -4,16 +4,43 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shortcut Coach</title>
 <style>
-body { background:#102527; color:#effaf6; max-width:38rem; margin:15vh auto; padding:2rem; font:17px/1.7 system-ui }
+body { background:#102527; color:#effaf6; max-width:72rem; margin:auto; padding:clamp(1rem,4vw,3rem); font:15px/1.7 system-ui }
 header { color:#82e4bf; letter-spacing:.08em }
 h1 { font-size:clamp(24px,4vw,38px); margin:2rem 0 }
 button { border:none; border-radius:10px; padding:.8rem 1.3rem; background:#82e4bf; color:#102527; font:inherit; cursor:pointer }
 p { color:#b3cbca }
+
+main { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:1rem; margin-top:1.5rem }
+section { background:#193437; border:1px solid #305254; padding:1rem; border-radius:14px; min-width:0 }
+h2 { font-size:1rem; margin:0 0 .6rem; color:#96eacf }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.85 ui-monospace,monospace; max-height:17rem; overflow:auto; margin:0; font-variant-numeric:tabular-nums }
+#log { max-height:32rem }
+#counts { max-height:13rem }
+#summary { font-size:1.2rem; font-weight:600 }
+#pause { background:transparent; border:1px solid #82e4bf; color:#82e4bf }
+#pause:disabled { opacity:.5 }
+#sources { color:#d2e8e7 }
+#meter { height:7px; border-radius:6px; background:#315154; margin:.75rem 0 }
+small { color:#b3cbca }
+@media(max-width:760px) { main { grid-template-columns:1fr } }
 </style>
 <header>SHORTCUT COACH ・ <span id="state">接続中</span></header>
 <h1 id="hint" aria-live="polite">VS Code で単語をダブルクリックしてみましょう。</h1>
 <button id="toggle">音声をオンにする</button>
-<p>このタブを開いたまま VS Code に戻ってください。標準のショートカットを案内します。</p>
+<button id="pause">表示を一時停止</button>
+<p>このタブを開いたまま VS Code に戻ってください。表示を止めても収集と音声案内は続きます。</p>
+<div id="summary">集計待ち</div>
+<main>
+<section><h2>操作ログ　<small>最新150件</small></h2><pre id="log">操作待ち</pre></section>
+<section><h2>選択の操作元</h2>
+<div id="meter"></div><div id="sources"></div>
+<small>範囲がある選択変更を集計。ドラッグ中の変更も含みます。</small>
+<h2 style="margin-top:1.4rem">イベント別の累計</h2><pre id="counts"></pre></section>
+<section><h2>文書の移動　<small>最新30件</small></h2><pre id="files"></pre></section>
+<section><h2>案内履歴　<small>最新30件</small></h2><pre id="hints"></pre></section>
+<section><h2>Codex CLI への直近の依頼</h2><pre id="prompt"></pre></section>
+<section><h2>操作履歴の分析用プレビュー</h2><small>直近10件。Codex には送信していません。</small><pre id="preview"></pre></section>
+</main>
 <script>
 const state = document.querySelector("#state");
 const hint = document.querySelector("#hint");
@@ -42,8 +69,46 @@ toggle.onclick = () => {
   else speechSynthesis.cancel();
 };
 feed.onopen = () => state.textContent = "接続済み";
+const pause = document.querySelector("#pause");
+let latest, frozen = false;
+const clock = new Intl.DateTimeFormat("ja-JP", { timeStyle: "medium" });
+function render(data) {
+  const put = (key, value) => document.querySelector("#" + key).textContent = value;
+  put("summary", data.subscriptions + " 種類を監視中　累計 " + data.total + " 件");
+  for (const key of ["log", "files", "hints"]) {
+    put(key, data[key].map(row => clock.format(row.time) + "　" + row.type + "　" + row.detail)
+      .join("\n") || "まだ記録がありません");
+  }
+  put("counts", Object.entries(data.counts).sort((a,b) => b[1]-a[1])
+    .map(([type, n]) => String(n).padStart(5) + "　" + type).join("\n"));
+  const total = Object.values(data.sources).reduce((a,b) => a+b, 0);
+  const colors = ["#82e4bf", "#8cbfff", "#f5c983", "#94a3aa"];
+  let offset = 0;
+  const stops = [];
+  put("sources", Object.entries(data.sources).map(([name, n], i) => {
+    const pct = total ? 100*n/total : 0;
+    stops.push(colors[i] + " " + offset + "% " + (offset+pct) + "%");
+    offset += pct;
+    return name + " " + n + "件 (" + Math.round(pct) + "%)";
+  }).join("　"));
+  document.querySelector("#meter").style.background = total ?
+    "linear-gradient(90deg," + stops.join(",") + ")" : "";
+  put("prompt", data.prompt || "同じ種類のマウス選択が3回続くと練習方法を依頼します。");
+  put("preview", JSON.stringify(data.log.slice(0,10).reverse(), null, 2));
+}
+pause.onclick = () => {
+  frozen = !frozen;
+  pause.textContent = frozen ? "最新の表示に戻る" : "表示を一時停止";
+  if (!frozen && latest) render(latest);
+};
 feed.onmessage = event => {
-  hint.textContent = JSON.parse(event.data);
+  const data = JSON.parse(event.data);
+  if (typeof data !== "string") {
+    latest = data;
+    if (!frozen) render(data);
+    return;
+  }
+  hint.textContent = data;
   speak(hint.textContent);
 };
 feed.onerror = () => {

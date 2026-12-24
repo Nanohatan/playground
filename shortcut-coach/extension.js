@@ -1,7 +1,8 @@
+const { monitor } = require("./monitor");
 const vscode = require("vscode");
 const fs = require("node:fs");
 const path = require("node:path");
-const { classify, tip, advise, channel } = require("./coach");
+const { classify, tip, advise, channel, practicePrompt } = require("./coach");
 
 function activate(context) {
   const { window, commands, TextEditorSelectionChangeKind: Kind } = vscode;
@@ -13,12 +14,14 @@ function activate(context) {
 
   async function start() {
     stop();
-    const audio = channel(fs.readFileSync(path.join(__dirname, "voice.html")));
+    const audio = channel(fs.readFileSync(path.join(__dirname, "voice.html")), () => tracker.state);
+    const tracker = monitor(vscode, state => audio.send(state));
     const status = window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
     status.command = "coach.stop";
     status.tooltip = "クリックで停止。標準のキー割り当てを案内します";
     let timer, pending, previous, count = 0, last = 0;
-    function show(message) {
+    function show(message, source = "標準キー") {
+      tracker.hint(source, message);
       status.text = "$(unmute) " + message;
       audio.send(message);
     }
@@ -44,9 +47,14 @@ function activate(context) {
         }
         if (count === 3) {
           pending = new AbortController();
-          advise(hint, pending.signal, (message) => {
-            if (message) show(message);
-            else status.text = "$(warning) Codex 利用不可 | " + hint;
+          const prompt = practicePrompt(hint);
+          tracker.request(prompt);
+          advise(prompt, pending.signal, (message) => {
+            if (message) show(message, "Codex");
+            else {
+              tracker.hint("Codex", "応答を取得できませんでした");
+              status.text = "$(warning) Codex 利用不可 | " + hint;
+            }
           });
         }
       }, 350);
@@ -55,6 +63,7 @@ function activate(context) {
       clearTimeout(timer);
       pending?.abort();
       listener.dispose();
+      tracker.dispose();
       status.dispose();
       audio.dispose();
     }};

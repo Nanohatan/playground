@@ -62,7 +62,7 @@ test("voice page reads streamed hint without network", t => {
     const spoken = [];
     let feed;
     const context = {
-      document: { querySelector: id => elements[id] = {} },
+      document: { querySelector: id => elements[id] ??= { style: {} } },
       EventSource: class { constructor() { feed = this; } },
       SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
       speechSynthesis: { cancel() {}, speak: v => spoken.push(v.text) },
@@ -79,7 +79,65 @@ test("voice page reads streamed hint without network", t => {
     audio.send("無音");
     assert.equal(spoken.length, 0);
     elements["#toggle"].onclick();
+    const data = {
+      subscriptions: 26, total: 1, counts: { 編集: 1 }, sources: { マウス: 1 },
+      log: [{ time: 0, type: "編集", detail: "F1" }], hints: [], files: [],
+    };
+    audio.send(data);
+    assert.match(elements["#log"].textContent, /編集　F1/);
+    assert.match(elements["#sources"].textContent, /100%/);
+    elements["#pause"].onclick();
+    audio.send({ ...data, total: 2 });
+    assert.match(elements["#summary"].textContent, /累計 1/);
+    elements["#pause"].onclick();
+    assert.match(elements["#summary"].textContent, /累計 2/);
     audio.send(tip("line", true));
     assert.deepEqual(spoken, ["音声案内を開始します", tip("line", true)]);
   });
+});
+
+test("monitor records metadata, limits history and disposes subscriptions", async () => {
+  const { monitor } = require("./monitor");
+  const callbacks = new Map();
+  const doc = { fileName: "SECRET" };
+  const api = new Proxy({ activeTextEditor: { document: doc } }, {
+    get(target, name) {
+      if (name === "tabGroups") return api;
+      if (!name.startsWith("onDid")) return target[name];
+      return fn => {
+        callbacks.set(name, fn);
+        return { dispose: () => callbacks.delete(name) };
+      };
+    },
+  });
+  let sent;
+  const m = monitor({
+    window: api, workspace: api, languages: api, debug: api, tasks: api,
+    TextEditorSelectionChangeKind: { Mouse: 1, Keyboard: 2, Command: 3 },
+    TextDocumentChangeReason: { Undo: 1, Redo: 2 },
+  }, state => sent = JSON.stringify(state));
+  assert.equal(callbacks.size, 26);
+  for (const kind of [1,2,3,undefined]) {
+    callbacks.get("onDidChangeTextEditorSelection")({
+      textEditor: api.activeTextEditor, kind,
+      selections: [{ start: pos(0,0), end: pos(0,3), isEmpty: false }],
+    });
+  }
+  assert.deepEqual(Object.values(m.state.sources), [1,1,1,1]);
+  callbacks.get("onDidChangeActiveTextEditor")({ document: {} });
+  assert.equal(m.state.files[0].detail, "F1 → F2");
+  for (let i = 0; i < 160; i++) callbacks.get("onDidChangeTextDocument")({
+    document: doc, reason: 1, contentChanges: [
+      { text: "SECRET", rangeLength: 2, range: { start: pos(4,1) } },
+    ],
+  });
+  assert.equal(m.state.counts.Undo, 160);
+  assert.equal(m.state.log.length, 150);
+  assert.match(m.state.log[0].detail, /F1 L5  \+6 −2/);
+  callbacks.get("onDidEndTerminalShellExecution")({ commandLine: "SECRET", exitCode: 1 });
+  await new Promise(resolve => setTimeout(resolve, 240));
+  assert.doesNotMatch(sent, /SECRET/);
+  assert.match(sent, /終了コード 1/);
+  m.dispose();
+  assert.equal(callbacks.size, 0);
 });

@@ -26,22 +26,26 @@ function tip(kind, mac = process.platform === "darwin") {
   }[kind].join("、" + key + " プラス ");
 }
 
-function advise(hint, signal, callback) {
+function practicePrompt(hint) {
+  return "VS Codeで同じマウス選択が3回続きました。案内済みの操作「" + hint +
+    "」を練習する具体的なコツを日本語で一文60字以内。別のキーや記号、前置きは不要。ツール使用禁止。";
+}
+
+function advise(prompt, signal, callback) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "shortcut-coach-"));
   const bin = process.platform === "darwin" && fs.existsSync("/opt/homebrew/bin/codex")
     ? "/opt/homebrew/bin/codex" : "codex";
   execFile(bin, [
     "exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check",
     "--sandbox", "read-only",
-    "VS Codeで同じマウス選択が3回続きました。案内済みの操作「" + hint +
-    "」を練習する具体的なコツを日本語で一文60字以内。別のキーや記号、前置きは不要。ツール使用禁止。",
+    prompt,
   ], { cwd, signal, timeout: 30000 }, (error, stdout) => {
     fs.rmSync(cwd, { recursive: true, force: true });
     if (!signal.aborted) callback(error ? "" : stdout.trim().slice(0, 100));
   });
 }
 
-function channel(page) {
+function channel(page, snapshot) {
   const base = "/" + randomUUID();
   const clients = new Set();
   const server = http.createServer((req, res) => {
@@ -54,6 +58,7 @@ function channel(page) {
     if (req.url !== base + "/events") return res.writeHead(404).end();
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     res.write(": ready\n\n");
+    if (snapshot) res.write("data: " + JSON.stringify(snapshot()) + "\n\n");
     clients.add(res);
     res.on("close", () => clients.delete(res));
   });
@@ -73,4 +78,4 @@ function channel(page) {
     },
   };
 }
-module.exports = { classify, tip, advise, channel };
+module.exports = { classify, tip, advise, channel, practicePrompt };
