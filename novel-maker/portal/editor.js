@@ -1,5 +1,33 @@
-let proposal=null;
-function reset(){proposal=null;$('preview').hidden=true;$('changes').replaceChildren()}
+let worldDirty=false;
+function worldEditor(name){
+ const container=$('worldFields'),rows=facts(name);
+ container.replaceChildren();worldDirty=false;
+ $('worldName').value=name;$('worldName').readOnly=!!rows.length;
+ $('worldKind').value=rows[0]?.kind||'世界';$('worldKind').disabled=!!rows.length;
+ $('edit').oninput=()=>worldDirty=true;
+ const fields=[],snapshot=model.editToken;
+ function addField(row){
+  const block=show(container,'article','');
+  const key=show(show(block,'label','項目名'),'input','');
+  key.value=row?.predicate||'';key.readOnly=!!row;key.maxLength=150;
+  const field=show(show(block,'label','内容'),'textarea','');
+  field.value=row?.value||'';field.maxLength=3000;
+  const target=show(show(block,'label','参照先の名前（任意）'),'input','');
+  target.value=row?.target||'';
+  fields.push({key,field,target,row});
+ }
+ rows.forEach(addField);
+ if(!rows.length)addField();
+ $('addWorldField').onclick=()=>addField();
+ $('saveWorld').onclick=()=>{
+  const subject=$('worldName').value.trim(),kind=$('worldKind').value;
+  const changes=fields.filter(({field,row,target,key})=>row?
+   field.value!==row.value||target.value!==(row.target||''):key.value||field.value||target.value)
+   .map(({key,field,target})=>({subject,kind,predicate:key.value,value:field.value,target:target.value.trim()||null}));
+  if(!changes.length){$('status').textContent='変更する項目を入力してください。';return}
+  run('/apply',{snapshot,changes},()=>{worldDirty=false;editName=subject;refreshData()});
+ };
+}
 const labels={title:'見出し',trigger:'きっかけ',action:'行動',change:'変化'};
 let episode=0,revision=0,events=[],dirty=false;
 function changed(){
@@ -71,8 +99,7 @@ function suggest(mode){
  });
 }
 $('alternatives').onclick=()=>suggest('next');$('sequence').onclick=()=>suggest('sequence');
-window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty){e.preventDefault();e.returnValue=''}};
-$('request').oninput=reset;$('cancel').onclick=()=>{reset();$('status').textContent='破棄しました。'};
+window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty||worldDirty){e.preventDefault();e.returnValue=''}};
 $('file').onchange=async()=>{
  const file=$('file').files[0];if(!file)return;
  $('sample').value=(await file.slice(0,140000).text()).slice(0,30000);
@@ -90,18 +117,6 @@ async function run(path,body,done,status=$('status')){
  }catch(e){status.textContent=e.message}
  finally{controls.forEach(e=>e.disabled=false)}
 }
-$('propose').onclick=()=>{reset();run('/propose',{text:$('request').value},p=>{
- proposal=p;
- p.changes.forEach((r,i)=>{
- const card=show($('changes'),'article','');
- show(card,'b',r.kind+'　'+r.subject+' ／ '+label(r.predicate));
- show(card,'p','変更前　'+value(p.before[i]));show(card,'div','変更後　'+value(r));
- });
- $('preview').hidden=false;
-})};
-$('apply').onclick=()=>run('/apply',proposal,()=>{
- reset();$('request').value='';refreshData();$('status').textContent='変更を適用しました。';
-});
 $('analyze').onclick=()=>run('/style',{text:$('sample').value},d=>{
  $('notes').value=d.notes;styleDirty=true;$('status').textContent='分析結果を確認し、必要な箇所を編集してください。まだ保存されていません。';
 });

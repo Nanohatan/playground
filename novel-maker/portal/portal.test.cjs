@@ -47,13 +47,13 @@ test('共通メニューと詳細タブ、検索時の画面維持',()=>{
  assert.match(visit('#/world'),/灯台/);
  assert.match(visit('#/graph'),/<svg/);
  visit('#/draft/a');assert.equal(e.prose.value,'遠い海');
- for(const tab of ['summary','relations','events','sources','history','voice'])assert.match(visit('#/character/澪/'+tab),/設定編集/);
+ for(const tab of ['summary','relations','events','sources','history','voice'])assert.match(visit('#/character/澪/'+tab),/直接編集/);
  const old=e.view.innerHTML;
  assert.match(old,/僕/);
  e.query.value='灯台';e.query.oninput();
  assert.match(e.results.innerHTML,/港/);
  assert.equal(e.view.innerHTML,old);
- visit('#/edit/澪');assert.equal(e.request.value,'澪の');
+ assert.match(visit('#/edit/澪'),/直接編集/);
  visit('#/style');assert.equal(e.style.hidden,false);
 });
 test('プロットの未保存入力を維持',async()=>{
@@ -94,10 +94,10 @@ test('人物相関図と追加フォームは人物間の関係に限定する',
 });
 test('空の新作はホームから最初の設定を登録できる',()=>{
  const {visit,elements}=load(html,{...data,title:'新作',projectId:'a'.repeat(32),rows:[],entities:[],relationships:[],drafts:[]});
- assert.match(visit('#/home'),/最初の設定を追加/);
+ assert.match(visit('#/home'),/登場人物を追加/);
  visit('#/edit');
  assert.equal(elements.edit.hidden,false);
- assert.equal(elements.request.value,'');
+ assert.equal(elements.worldName.value,'');
  assert.doesNotMatch(visit('#/graph'),/港|澪/);
 });
 test('あらすじの編集後は冒頭だけで文体を比較できる',async()=>{
@@ -313,4 +313,25 @@ test('変更計画から編集して選んだ候補だけを確認後に反映�
  assert.equal(calls[3][0],'/consult/verify');
  assert.equal(calls[3][1].revision,3);
  assert.equal(e.applyTools.hidden,true);
+});
+test('人物追加では選んだ提案だけを保存し、入力済みの内容を守る',async()=>{
+ const {visit,elements:e,win}=load(html,{...data,editToken:'v'});
+ assert.match(visit('#/people'),/登場人物を追加/);
+ e.personEditor.showModal=()=>{};
+ win.editPerson('');
+ e.personName.value='灯';
+ const summary=e.personInputs.children[1].children[0].children[1];
+ let request;
+ win.fetch=async(url,{body})=>{
+  request={url,...JSON.parse(body)};
+  return {ok:url.endsWith('/suggest'),json:async()=>({suggestions:{概要:'提案',基本性格:'慎重',一人称:'僕'},error:'停止'})};
+ };
+ await e.suggestProfile.onclick();
+ assert.equal(request.url,'/character/suggest');
+ assert.equal(summary.value,'');
+ summary.value='自分の設定';
+ e.profileIdeas.children[0].children[2].onclick();
+ e.profileIdeas.children[1].children[2].onclick();
+ await e.personForm.onsubmit({preventDefault(){}});
+ assert.deepEqual(request,{url:'/character/create',name:'灯',token:'v',values:{概要:'自分の設定',基本性格:'慎重'}});
 });

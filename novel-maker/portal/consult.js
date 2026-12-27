@@ -177,7 +177,7 @@ $('confirmApply').onclick=()=>{$('applyDialog').close();return submitPlan('apply
 async function submitPlan(action){
  if(threadBusy)return;
  const status=$('applyStatus'),applying=action==='apply';
- if(applying&&(pendingDraft()||dirty||styleDirty||proposal)){
+ if(applying&&(pendingDraft()||dirty||styleDirty||worldDirty)){
   status.textContent='未保存の原稿・プロット・文体・設定案を確認してください。';return;
  }
  lockThread(true);

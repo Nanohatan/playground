@@ -91,7 +91,7 @@ function home(){
  const progress='<section class="box"><div class="row"><h2>作業の続き　 第'+num+'話</h2>'+link(path('plot',num),'プロットを開く','btn')+'</div>'+
  (plan?'<div class="pad"><b>'+esc(plan.goal||'目的は未登録')+'</b><ol>'+plan.events.map(e=>'<li>'+esc(e.title)+'</li>').join('')+'</ol></div>':empty('この話のプロットはまだありません。'))+
  (current?listItem(path('draft',current.id),'最新稿を読む　'+current.id,date(current.date)):'')+'</section>';
- return title(model.title,online&&!records.size?link(path('edit'),'＋ 最初の設定を追加','btn'):'')+grid(summary+progress+box('最近変更された設定',historyList(null,3)),
+ return title(model.title,online&&!records.size? '<button id="addPerson">＋ 登場人物を追加</button>' :'')+grid(summary+progress+box('最近変更された設定',historyList(null,3)),
  box('最近閲覧したページ',history.slice(0,6).map(r=>listItem(r.url,r.title,r.section)).join('')||empty('閲覧したページがここに表示されます。'))+
  box('制作メニュー',listItem(path('people'),'登場人物を確認',people.length+'人')+listItem(path('draft'),'原稿を開く',latest.size+'話 ・ '+model.drafts.length+'稿')+listItem(path('style'),'文体を設定')));
 }
@@ -100,7 +100,7 @@ function library(isPerson){
  const info=n=>isPerson?[n,attr(n,'所属','所属勢力','所属組織','通学先'),attr(n,'身分','役職','階級','立場','役目'),attr(n,'一人称'),attr(n,'初登場'),date(updated(n))]:
  [n,facts(n)[0].kind,attr(n,'概要','説明')==='未登録'?facts(n)[0].value:attr(n,'概要'),date(updated(n))];
  const columns=isPerson?['名前','所属','身分・役職','一人称','初登場','最終更新']:['名前','分類','概要','最終更新'];
- const tools='<div class="bar"><button class="secondary" id="mode">'+(cardMode?'表で表示':'カードで表示')+'</button>'+(online?link(path('edit'),'＋ 設定を追加','btn'):'')+'</div>';
+ const tools='<div class="bar"><button class="secondary" id="mode">'+(cardMode?'表で表示':'カードで表示')+'</button>'+(online?isPerson?'<button id="addPerson">＋ 登場人物を追加</button>':link(path('edit'),'＋ 設定を追加','btn'):'')+'</div>';
  return title((isPerson?'登場人物':'世界設定')+'　'+names.length,tools)+(!names.length?empty():
  cardMode?'<div class="cards">'+names.map(n=>'<a href="'+route(n)+'" class="box pad"><h3>'+esc(n)+'</h3><span class="muted">'+esc(info(n).slice(1,4).join(' ・ '))+'</span></a>').join('')+'</div>':
  '<div class="box scroll"><table><thead><tr>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+names.map(n=>'<tr>'+info(n).map((s,i)=>'<td>'+(i?'<span class="truncate" title="'+esc(s)+'">'+esc(s)+'</span>':link(route(n),s))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');
@@ -199,8 +199,7 @@ function detail(n,tab){
  const portrait=isPerson&&Object.hasOwn(model.portraits||{},n)?'<img class="personPortrait box" alt="'+esc(n)+'" src="'+esc(model.portraits[n])+'">':'';
  const side=portrait+box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
  return '<div class="crumb">'+link(path(section),menus[section])+' / '+esc(own[0].kind)+'</div>'+
- title(n,online?(isPerson?'<div class="bar">'+link(path('edit',n),'AIで設定編集','btn secondary')+
- '<button id="editPerson">直接編集</button></div>':link(path('edit',n),'設定編集','btn')):'')+navTabs+
+ title(n,online?(isPerson?'<button id="editPerson">直接編集</button>':link(path('edit',n),'設定編集','btn')):'')+navTabs+
  grid(body,side+(incoming.length?box('この項目を参照している設定',incoming.map(x=>listItem(route(x),x)).join('')):''));
 }
 function draftPage(id){
@@ -261,6 +260,7 @@ function render(){
  if(!page&&location.pathname==='/edit'){page='edit';arg=new URLSearchParams(location.search).get('subject')||''}
  if(!page)page='home';
  if(!arg&&records.has(page)){arg=page;page='entry'}
+ if(page==='edit'&&person(arg)){page='character';tab='summary'}
  const isDetail=['character','entry'].includes(page)&&records.has(arg);
  section=isDetail||page==='edit'?(person(arg)?'people':'world'):Object.hasOwn(menus,page)?page:'home';
  nav();
@@ -273,7 +273,7 @@ function render(){
   html=title(labelText)+empty('編集にはローカルサーバーを起動してください。')+
     (page==='plot'?Object.entries(model.plans).map(([i,p])=>box('第'+i+'話','<div class="pad">'+esc(p.goal)+p.events.map(e=>'<p>'+esc(e.title)+'　'+esc(e.change)+'</p>').join('')+'</div>')).join(''):'');
  }else if(page==='edit'){
-  if(editName!==arg){editName=arg;reset();$('request').value=arg?arg+'の':''}
+  if(!worldDirty||editName!==(arg||'')){editName=arg||'';worldEditor(editName)}
   html='<div class="crumb">'+link(records.has(arg)?route(arg):path(section),arg||menus[section])+' / 設定編集</div>';
  }else if(page==='consult'){
   html=online?'':title('作品相談')+empty('相談にはローカルサーバーを起動してください。');
@@ -292,6 +292,7 @@ function render(){
  $('consultation').hidden=!online||section!=='consult';
  if(!$('consultation').hidden)openConsultation();
  bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
+ if($('addPerson'))$('addPerson').onclick=()=>editPerson('');
  if($('editPerson'))$('editPerson').onclick=()=>editPerson(arg,tab);
  if($('mode'))$('mode').onclick=()=>{cardMode=!cardMode;render()};
  bindGraph();
@@ -318,7 +319,7 @@ async function refreshData(){
   const doc=new DOMParser().parseFromString(await res.text(),'text/html');
   model=JSON.parse(doc.getElementById('payload').textContent);
   indexData();
-  if(editName&&records.has(editName))location.hash=route(editName);
+  if(editName&&records.has(editName)&&!worldDirty&&section==='world'){location.hash=route(editName);editName=null}
   else render();
   $('status').textContent='変更を適用しました。';
  }catch{$('status').textContent='保存済みです。最新情報を取得するには再読み込みしてください。'}
@@ -371,7 +372,7 @@ async function manageBackup(action){
  if(fresh&&!title){status.textContent='新しい作品名を入力してください。';$('freshTitle').focus();return}
  const replace=fresh||action==='reset'||action==='restore';
  if(replace){
-  if(pendingDraft()||dirty||styleDirty||proposal){status.textContent='未保存の原稿、プロット、文体、設定案を先に確認してください。';return}
+  if(pendingDraft()||dirty||styleDirty||worldDirty){status.textContent='未保存の原稿、プロット、文体、世界設定を先に確認してください。';return}
   const message=fresh?'「'+model.title+'」から空の新作「'+title+'」に切り替えます。設定・原稿・プロット・文体は引き継ぎません。':action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
    snapshotLabel(list.value)+(/-(plan|undo)\.sqlite$/.test(list.value)?' のDBと対象原稿に戻します。':' のDBに戻します。')+'DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
   if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
@@ -433,7 +434,7 @@ async function changeProject(action,item){
  const status=$('projectStatus');
  if(switching)return;
  if(!item.title){status.textContent='作品名を入力してください。';return}
- if(pendingDraft()||dirty||styleDirty||proposal){status.textContent='未保存の原稿、プロット、文体、設定案を確認してください。';return}
+ if(pendingDraft()||dirty||styleDirty||worldDirty){status.textContent='未保存の原稿、プロット、文体、世界設定を確認してください。';return}
  const verb=action==='create'?'を新規作成します':'に切り替えます';
  if(!confirm('「'+item.title+'」'+verb+'。未保存の入力や試作は失われます。続けますか？'))return;
  switching=true;status.textContent='作品を開いています…';
@@ -473,7 +474,8 @@ function editPerson(name,tab){
  const basic=['概要',existing('基本性格','性格'),existing('外見','容姿'),'呼び名','所属','身分','役職','価値観'];
  const extra=[...own.keys()].filter(k=>!voice.includes(k)&&!basic.includes(k));
  const fields=[],token=model.editToken;
- $('personHeading').textContent=name+' の設定編集';
+ $('personHeading').textContent=name?name+' の設定編集':'登場人物を追加';
+ $('savePerson').textContent=name?'変更を保存':'登録';
  inputs.replaceChildren();msg.textContent='';
  function group(title,keys){
   if(!keys.length)return;
@@ -501,6 +503,41 @@ function editPerson(name,tab){
  const picture=portraitEditor(name,appearance);
  const changed=()=>fields.filter(f=>f.field.value.trim()!==f.initial.trim());
  let saving=false;
+ const suggest=$('suggestProfile'),ideas=$('profileIdeas'),status=$('profileStatus');
+ ideas.replaceChildren();status.textContent='';suggest.disabled=false;
+ const canonical=k=>({性格:'基本性格',容姿:'外見',話し方:'口調'})[k]||k;
+ const profile=fields.filter(f=>!extra.includes(f.key));
+ suggest.onclick=async()=>{
+  const who=nameField.value.trim();
+  if(!who){status.textContent='人物名を入力してください。';nameField.focus();return}
+  const values=Object.fromEntries(profile.map(f=>[canonical(f.key),f.field.value.trim()]));
+  const empty=profile.filter(f=>!f.initial&&!f.field.value.trim());
+  if(!empty.length){status.textContent='提案できる空欄はありません。';return}
+  suggest.disabled=true;status.textContent='提案を作成中…';ideas.replaceChildren();
+  try{
+   const {suggestions}=await portalRequest('/character/suggest',{name:who,source:name,token,values});
+   if(suggest.onclick!==handler||who!==nameField.value.trim())return;
+   let count=0;
+   for(const f of empty){
+    const text=suggestions[canonical(f.key)];
+    if(!text||f.field.value.trim())continue;
+    count++;
+    const row=show(ideas,'article','');
+    show(row,'strong',label(f.key));show(row,'p',text);
+    const accept=control(row,'入力欄に反映',()=>{
+     if(who!==nameField.value.trim()){status.textContent='名前が変わりました。再提案してください。';return}
+     if(f.field.value.trim()){status.textContent='入力済みのため反映できません。';return}
+     f.field.value=text;accept.disabled=true;accept.textContent='反映済み';
+     status.textContent='反映した内容は編集できます。まだ保存されていません。';
+    });
+    accept.type='button';
+   }
+   status.textContent=count?count+'件の提案があります。採用する項目を選んでください。':'空欄への提案はありません。';
+  }catch(error){if(suggest.onclick===handler)status.textContent=error.message}
+  finally{if(suggest.onclick===handler)suggest.disabled=false}
+ };
+ const handler=suggest.onclick;
+ nameField.oninput=()=>{ideas.replaceChildren();status.textContent=''};
  const cancel=()=>{
   if(!saving&&!picture.busy&&(!(changed().length||nameField.value.trim()!==name||picture.changed||picture.pending)||confirm('入力した変更を破棄しますか？')))modal.close();
  };
@@ -521,10 +558,10 @@ function editPerson(name,tab){
   for(const f of fields)f.field.readOnly=true;
   try{
    const payload={name,token,values};
-   if(newName!==name)payload.newName=newName;
+   if(!name)payload.name=newName;else if(newName!==name)payload.newName=newName;
    if(picture.changed)payload.portrait=picture.data;
-   await portalRequest('/character/save',payload);
-   modal.close();editName=null;await refreshData();
+   await portalRequest(name?'/character/save':'/character/create',payload);
+   modal.close();await refreshData();
    if(newName!==name&&records.has(newName)){
     put('recent',get('recent',[]).filter(r=>r.name!==name));
     location.hash=route(newName,tab||'summary');
@@ -535,7 +572,7 @@ function editPerson(name,tab){
    for(const f of fields)f.field.readOnly=false;
   }
  };
- modal.showModal();modal.scrollTop=0;fields[0].field.focus();
+ modal.showModal();modal.scrollTop=0;(name?fields[0].field:nameField).focus();
 }
 
 async function readPortrait(file){

@@ -33,13 +33,12 @@
 <div id="options"></div>
 </div></section>
 
-<section id="edit" hidden><h1>設定編集</h1><p>人物、場所、関係などの変更を文章で依頼できます。提案を確認するまで設定は変わりません。</p>
-<label for="request">変更したいこと</label>
-<textarea id="request" rows="5" maxlength="3000" placeholder="例　主人公の一人称を「私」に変更。弟との関係に「手紙を毎月送っている」を追加。"></textarea>
-<small>現在の設定と依頼文を Codex に送信します。旧稿の本文・引用・文体見本は含みません。</small>
-<button id="propose">修正案を作る</button>
-<div id="preview" hidden><h2>変更内容</h2><div id="changes"></div>
-<button id="apply">変更を適用</button> <button id="cancel">破棄</button></div></section>
+<section id="edit" hidden><h1>世界設定の編集</h1>
+<label>名前<input id="worldName" maxlength="150"></label>
+<label>分類<select id="worldKind"><option>場所</option><option>世界</option><option>物</option><option>事件</option><option>伏線</option></select></label>
+<div id="worldFields"></div>
+<button id="addWorldField" class="secondary">＋ 項目を追加</button>
+<button id="saveWorld">設定を保存</button></section>
 <section id="style" hidden><h1>文体設定</h1><p>見本から語り口や文章のリズムを抽出します。物語の設定は変更しません。</p>
 <label for="sample">見本を貼り付けるか、テキストファイルを選択</label>
 <input id="file" type="file" accept=".txt,.md"><textarea id="sample" rows="5" maxlength="30000" placeholder="参考にしたい箇所を入力"></textarea>

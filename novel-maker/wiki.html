@@ -90,7 +90,7 @@
 </dialog>
 <dialog id="personEditor" aria-labelledby="personHeading">
 <h2 id="personHeading"></h2>
-<p>変更した項目だけを保存します。AIには送信しません。</p>
+<p>名前だけでも登録できます。提案は入力欄に反映してから保存してください。</p>
 <form id="personForm">
 <label>人物名<input id="personName" required maxlength="150"></label>
 <small>改名すると相関図と設定の参照先も変わります。原稿や説明文中の名前はそのままです。</small>
@@ -103,6 +103,9 @@
 <div id="portraitProposal" hidden><label>外見の提案（編集可）<textarea id="portraitText" maxlength="3000" rows="6"></textarea></label>
 <div class="bar"><button type="button" id="usePortrait">外見欄に反映</button><button type="button" class="secondary" id="appendPortrait">外見欄に追記</button></div></div>
 </details>
+<article><button type="button" class="secondary" id="suggestProfile">空欄の設定をAIに提案してもらう</button>
+<p>提案時のみ、人物名・入力済みの基本情報と話し方・登録済みの人物設定と世界設定をCodexに送ります。</p>
+<output role="status" id="profileStatus"></output><div id="profileIdeas"></div></article>
 <div id="personInputs"></div>
 <div class="personFooter">
 <output id="personMessage" role="status"></output>

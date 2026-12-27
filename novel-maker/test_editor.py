@@ -22,19 +22,24 @@ class EditorTests(unittest.TestCase):
         with self.db:
             editor.commit(self.db, editor.snapshot(self.db)[0], [self.fact])
 
-    def test_proposal_and_conflict(self):
-        updated = dict(self.fact, value="僕")
-        with patch("editor.ask", return_value=json.dumps([updated])):
-            proposal = editor.propose(self.db, "一人称を僕に")
-        self.assertEqual(proposal["before"], [self.fact])
-        self.assertEqual(editor.snapshot(self.db)[1][0]["value"], "私")
+    def test_create_and_suggest(self):
+        token = editor.snapshot(self.db)[0]
+        def call(route, **kw):
+            return editor.action(self.root,self.db,"/character/"+route,dict(token=token,**kw))
+        with patch("editor.ask",return_value='{"一人称":"僕","基本性格":"慎重","未知":"無視","外見":"短髪"}'):
+            result=call("suggest", source="澪",name="澪",values={"外見":"長髪"})
+            self.assertEqual(result,{"suggestions":{"基本性格":"慎重"}})
+        self.assertEqual(editor.snapshot(self.db)[0],token)
+        with patch("editor.ask",side_effect=AssertionError),self.db:
+            call("create",name="灯",values={})
+        with self.assertRaises(ValueError),self.db:
+            call("create",name="花",values={})
+        token=editor.snapshot(self.db)[0]
+        with self.assertRaises(ValueError),self.db:
+            call("create",name="灯",values={"一人称":"私"})
         with self.db:
-            editor.commit(self.db, proposal["snapshot"], proposal["changes"])
-        self.assertEqual(editor.snapshot(self.db)[1][0]["value"], "僕")
-        self.assertIn("僕", wiki.render(self.db))
-        with self.assertRaises(ValueError), self.db:
-            editor.commit(self.db, proposal["snapshot"], [self.fact])
-        self.assertEqual(self.db.execute("SELECT count(*) FROM edit_log").fetchone()[0], 2)
+            call("save",name="灯",values={"一人称":"僕"})
+        self.assertIn("僕",wiki.render(self.db))
 
     def test_invalid_batch(self):
         token = editor.snapshot(self.db)[0]
@@ -59,8 +64,8 @@ class EditorTests(unittest.TestCase):
     def test_legacy_not_sent(self):
         with self.db:
             self.db.execute("UPDATE evidence SET status='旧稿・本文',excerpt='サンプル原文'")
-        with patch("editor.ask", return_value=json.dumps([self.fact])) as ask:
-            editor.propose(self.db, "名前を追加")
+        with patch("editor.ask", return_value="{}") as ask:
+            editor.suggest_profile(self.db, dict(token=editor.snapshot(self.db)[0],name="灯",values={}))
         self.assertNotIn("サンプル原文", ask.call_args.args[0])
         self.assertNotIn("澪", ask.call_args.args[0])
 

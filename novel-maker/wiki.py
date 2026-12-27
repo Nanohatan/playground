@@ -100,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= limit:
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
-            lock = nullcontext() if (self.path.startswith(("/cli/","/consult/")) and self.path!="/consult/apply") or self.path in ("/draft/chat","/character/describe","/analysis/run") else write_lock
+            lock = nullcontext() if (self.path.startswith(("/cli/","/consult/")) and self.path!="/consult/apply") or self.path in ("/draft/chat","/character/describe","/character/suggest","/analysis/run") else write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
                 if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):
