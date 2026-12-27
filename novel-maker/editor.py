@@ -200,6 +200,9 @@ def edit_character(db, payload):
 
 
 def action(root, db, route, payload):
+    if route.startswith("/consult/"):
+        import consultation
+        return consultation.handle(root, db, route, payload, ask)
     if route.startswith("/analysis/"):
         import analysis
         return analysis.handle(root, db, route, payload, ask)

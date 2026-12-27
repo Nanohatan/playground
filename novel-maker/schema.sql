@@ -102,3 +102,7 @@ CREATE TABLE IF NOT EXISTS analyses(
     id TEXT PRIMARY KEY, source TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     fingerprint TEXT NOT NULL, result TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS analyses_source ON analyses(source,created);
+
+CREATE TABLE IF NOT EXISTS consultations(
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, revision INTEGER NOT NULL,
+    updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, discussion TEXT NOT NULL);

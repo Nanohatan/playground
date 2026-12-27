@@ -29,6 +29,7 @@ const html=fs.readFileSync(base+'wiki.html','utf8')
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))
+ .replace('__CONSULT__',fs.readFileSync(base+'portal/consult.js','utf8'))
  .replace('__APP__',fs.readFileSync(base+'portal/app.js','utf8'));
 const data={entities:[{id:1,name:'澪'},{id:2,name:'港'},{id:3,name:'律'}],relation_types:[{id:1,name:'所属',category:'所属'},{id:2,name:'兄',category:'家族'}],
  relationships:[{source_id:1,target_id:2,type_id:1,subject:'澪',target:'港',predicate:'所属',category:'所属'},
@@ -258,4 +259,27 @@ test('原稿レビューは未選択で開始し、選択した候補だけを�
  assert.deepEqual(sent[1][1].indices,[1]);
  assert.equal(sent[1][1].decision,'reject');
  assert.equal(e.prose.value,'遠い海');
+});
+test('作品相談の会話から変更計画を作り、原稿の送信は明示的に選ぶ',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ const requests=[];
+ const discussion={id:'t',title:'相談',revision:1,turns:[{question:'変えたい',reply:'回答'}],plans:[]};
+ win.fetch=async(url,{body})=>{
+  requests.push([url,JSON.parse(body)]);
+  return {ok:true,json:async()=>url.endsWith('list')?{threads:[]}:url.endsWith('plan')?
+    {...discussion,revision:2,plans:[{turn:1,questions:['要確認'],items:[],includeText:true}]}:discussion};
+ };
+ visit('#/consult');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(e.consultation.hidden,false);
+ e.threadQuestion.value='変えたい';
+ await e.sendThread.onclick();
+ assert.equal(requests[1][1].includeText,false);
+ e.includeDrafts.checked=true;
+ await e.makePlan.onclick();
+ assert.equal(requests[2][0],'/consult/plan');
+ assert.equal(requests[2][1].includeText,true);
+ assert.equal(requests[2][1].id,'t');
+ assert.equal(e.planVersion.children.length,1);
+ assert.equal(e.makePlan.textContent,'計画を再作成');
 });

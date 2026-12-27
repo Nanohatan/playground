@@ -22,6 +22,24 @@
 <nav id="navigation" aria-label="作品メニュー"></nav>
 <main>
 <div id="view"></div>
+<section id="consultation" hidden>
+<div class="section-title"><h1>作品相談</h1><div class="row"><select id="threadList" aria-label="相談履歴"></select><button id="newThread" class="secondary">＋ 新しい相談</button></div></div>
+<div id="consultGrid">
+<section class="box">
+<div class="row"><h2>変更方針の相談</h2><small>作品ごとに自動保存</small></div>
+<div id="threadChat" class="pad" role="log"></div>
+<div class="pad">
+<details><summary>送信する資料</summary><p>作品のあらすじ、確定設定、全期間の関係、保存済みプロット、この相談の履歴と最新計画を Codex に送ります。過去の回答や計画に引用が含まれる場合があります。</p></details>
+<label><input type="checkbox" id="includeDrafts"> 各話の最新稿と登録済みシーンも含める</label>
+<textarea id="threadQuestion" rows="5" maxlength="5000" aria-label="作品の相談内容" placeholder="例　主人公の出身地を変えたい。幼なじみとの出会いは残せる？"></textarea>
+<div class="bar"><button id="sendThread">相談する</button><small>⌘ / Ctrl + Enter</small></div>
+<output id="threadStatus" role="status"></output>
+</div></section>
+<section class="box"><div class="row"><h2>変更計画</h2><button id="makePlan">変更計画を作成</button></div>
+<div id="planScroll" class="pad"><p>計画は検討用です。設定・プロット・原稿には反映されません。</p>
+<div class="bar"><select id="planVersion" aria-label="計画の版" hidden></select><select id="planPriority" aria-label="重要度" hidden><option>すべて</option><option>必須</option><option>要相談</option><option>任意</option></select></div>
+<div id="changePlan"></div></div></section>
+</div></section>
 <section id="writer" hidden>
 <div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="reviewDraft">原稿レビュー</button><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
 <div id="writingDesk">
@@ -137,6 +155,7 @@ let styleDirty=false;
 __EDITOR__
 __WRITER__
 __ANALYSIS__
+__CONSULT__
 __APP__
 </script>
 </body></html>

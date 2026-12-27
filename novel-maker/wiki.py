@@ -61,7 +61,7 @@ def render(db, directory=None):
                    drafts=manuscripts(db, directory))
     template = (root / "wiki.html").read_text()
     for key, path in (("FORMS", "edit.html"), ("CSS", "portal/layout.css"),
-                      ("EDITOR", "portal/editor.js"), ("WRITER", "portal/writer.js"), ("ANALYSIS", "portal/analysis.js"), ("APP", "portal/app.js")):
+                      ("EDITOR", "portal/editor.js"), ("WRITER", "portal/writer.js"), ("ANALYSIS", "portal/analysis.js"), ("CONSULT", "portal/consult.js"), ("APP", "portal/app.js")):
         template = template.replace("__"+key+"__", (root / path).read_text())
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 
@@ -100,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= limit:
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
-            lock = nullcontext() if self.path.startswith("/cli/") or self.path in ("/draft/chat","/character/describe","/analysis/run") else write_lock
+            lock = nullcontext() if self.path.startswith(("/cli/","/consult/")) or self.path in ("/draft/chat","/character/describe","/analysis/run") else write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
                 if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):

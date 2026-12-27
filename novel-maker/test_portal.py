@@ -27,5 +27,5 @@ class PortalTests(unittest.TestCase):
             self.assertEqual(data["synopsis"], "夕方</script>の街")
             self.assertEqual(data["title"], "作品名")
             self.assertEqual([item["body"] for item in data["drafts"]], ["本文の別稿", "本文"])
-            for name in ("APP", "CSS", "FORMS", "EDITOR", "WRITER", "ANALYSIS", "DATA"):
+            for name in ("APP", "CSS", "FORMS", "EDITOR", "WRITER", "ANALYSIS", "CONSULT", "DATA"):
                 self.assertNotIn(f"__{name}__", html)

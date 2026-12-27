@@ -10,6 +10,7 @@ const grid=(main,side)=>'<div class="grid"><div class="stack">'+main+'</div><asi
 const date=d=>d?new Date(d).toLocaleDateString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit'}):'未登録';
 const unique=items=>[...new Set(items)];
 const paths={
+ consult:'M4 3h16v14H9l-5 4V3ZM8 8h8M8 12h5',
  home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',
  people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7m1 4q4 1 4 6',
  world:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12H22M12 2Q3 12 12 22Q21 12 12 2',
@@ -24,7 +25,7 @@ const paths={
  book:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15'
 };
 const icon=id=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
-const menus={home:'ホーム',people:'登場人物',world:'世界設定',graph:'相関図',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
+const menus={home:'ホーム',people:'登場人物',world:'世界設定',graph:'相関図',consult:'作品相談',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
 const tabs={summary:'概要',voice:'話し方',relations:'人物関係',events:'作中の出来事',sources:'出典',history:'変更履歴'};
 const rename={'基本性格':'性格','小ネタ':'補足情報','作中の動向':'作中の出来事','作中の記録':'関連する記述','過去の記録':'変更履歴','未確認':'未登録'};
 const label=k=>Object.hasOwn(rename,k)?rename[k]:k;
@@ -58,7 +59,7 @@ function indexData(){
 }
 function nav(){
  $('navigation').innerHTML=Object.entries(menus).map(([id,name])=>
-  ({home:'<small>作品</small>',plot:'<small>制作</small>',history:'<small>管理</small>'}[id]||'')+
+  ({home:'<small>作品</small>',consult:'<small>制作</small>',history:'<small>管理</small>'}[id]||'')+
   '<a href="'+path(id)+'" '+(id===section?'aria-current="page"':'')+'>'+icon(id)+name+
   (id==='people'||id==='world'?'<span>'+(id==='people'?people:world).length+'</span>':'')+'</a>').join('');
 }
@@ -270,6 +271,8 @@ function render(){
  }else if(page==='edit'){
   if(editName!==arg){editName=arg;reset();$('request').value=arg?arg+'の':''}
   html='<div class="crumb">'+link(records.has(arg)?route(arg):path(section),arg||menus[section])+' / 設定編集</div>';
+ }else if(page==='consult'){
+  html=online?'':title('作品相談')+empty('相談にはローカルサーバーを起動してください。');
  }else if(page==='plot'){
   const n=Number(arg)||episode||get('episode',0)||Math.max(1,...Object.keys(model.plans));
   if(episode!==n){$('episode').value=n;loadPlan()}
@@ -282,6 +285,8 @@ function render(){
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
+ $('consultation').hidden=!online||section!=='consult';
+ if(!$('consultation').hidden)openConsultation();
  bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
  if($('editPerson'))$('editPerson').onclick=()=>editPerson(arg,tab);
  if($('mode'))$('mode').onclick=()=>{cardMode=!cardMode;render()};

@@ -12,7 +12,7 @@ import tempfile
 
 BASE = Path(__file__).resolve().parent
 NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore|fresh)\.sqlite")
-SETTINGS = ("entities", "relation_types", "facts", "evidence", "relationships", "edit_log", "portraits", "analyses")
+SETTINGS = ("entities", "relation_types", "facts", "evidence", "relationships", "edit_log", "portraits", "analyses", "consultations")
 TABLES = ("work", "project_info", "outlines", "scenes") + SETTINGS
 
 
@@ -72,7 +72,7 @@ def replace(db, source, tables):
                       ON CONFLICT(id) DO UPDATE SET summary=excluded.summary""",
                    source.execute("SELECT summary FROM scenes WHERE id=0").fetchone())
     for table in tables:
-        if table in ("portraits","analyses") and not source.execute(
+        if table in ("portraits","analyses","consultations") and not source.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
             continue  # Older backups lack these optional tables.
         rows = source.execute(f"SELECT * FROM {table}")
