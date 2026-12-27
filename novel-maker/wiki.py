@@ -1,5 +1,6 @@
 """Build a standalone local wiki or serve its live view inside the Dev Container."""
 import argparse
+import re
 import base64
 import subprocess
 from backend import manuscripts as drafts_api
@@ -71,6 +72,20 @@ def page(embed=False):
         return render(db, root, embed).encode()
 
 
+def allowed_origin(host, origin):
+    local = re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?", host)
+    if local and origin == "http://" + host:
+        return True
+    # The tunnel can preserve the public Host or rewrite it to the local service.
+    try:
+        public = (root / "private/tunnel-origin.txt").read_text(encoding="utf-8").strip().rstrip("/").lower()
+    except (OSError, UnicodeError):
+        return False
+    if not re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?", public):
+        return False
+    return origin == public and (bool(local) or host.lower() == public[8:])
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, body, code=200, mime="text/html"):
         self.send_response(code)
@@ -94,8 +109,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         host = self.headers.get("Host", "")
-        if (host.split(":")[0] not in ("localhost", "127.0.0.1")
-                or self.headers.get("Origin") != "http://" + host
+        if (len(self.headers.get_all("Host", [])) != 1
+                or len(self.headers.get_all("Origin", [])) != 1
+                or not allowed_origin(host, self.headers.get("Origin", ""))
                 or self.headers.get("X-Editor") != "1"
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)

@@ -375,7 +375,12 @@ function snapshotLabel(file){
 const backupRequest=(action,body)=>portalRequest('/backup/'+action,body);
 async function portalRequest(url,body={}){
  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
- const result=await response.json();
+ if(response.status===403)throw Error('アクセスが拒否されました（403）。Cloudflare Accessのログイン状態と、private/tunnel-origin.txt のURLを確認してください。');
+ if(response.status===401)throw Error('認証が必要です。ページを開き直してログインしてください。');
+ if(response.status===502)throw Error('Dev Containerと8765番ポートの転送を確認してください。');
+ let result;
+ try{result=await response.json()}
+ catch{throw Error('サーバーの応答を読み取れませんでした（HTTP '+response.status+'）。')}
  if(!response.ok)throw Error(result.error||'サーバーを再起動して確認してください。');
  return result;
 }

@@ -369,3 +369,9 @@ test('絶対の真実は伏せる設定で追加し、公開可への編集時�
  assert.deepEqual(sent,{url:'/truths/save',...item,secret:false});
  assert.equal(e.truthError.textContent,'更新済み');
 });
+test('プロットを開く際に403のHTMLをJSONとして読まない',async()=>{
+ const {win,elements:e}=load(html,data);
+ win.fetch=async()=>({ok:false,status:403,json:async()=>{throw SyntaxError('invalid')}});
+ await win.run('/outline/load',{episode:1},()=>assert.fail());
+ assert.match(e.status.textContent,/403.*Cloudflare Access/);
+});

@@ -111,8 +111,7 @@ async function run(path,body,done,status=$('status')){
  const controls=document.querySelectorAll('#forms textarea,#forms button,#forms input,#saveIntro');controls.forEach(e=>e.disabled=true);
  status.textContent='処理中です…';
  try{
- const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
- const data=await response.json();if(!response.ok)throw Error(data.error);
+ const data=await portalRequest(path,body);
  status.textContent='';done(data);
  }catch(e){status.textContent=e.message}
  finally{controls.forEach(e=>e.disabled=false)}

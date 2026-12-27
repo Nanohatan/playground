@@ -18,7 +18,7 @@ python -m unittest -v
 
 | 場所 | 内容 |
 | --- | --- |
-| ルート | 起動用の wiki.py、server.py、generate.py、rewrite.py、mobile.py |
+| ルート | 起動用の wiki.py、server.py、generate.py、rewrite.py |
 | backend/ | 設定・原稿・作品管理、AI連携などの内部処理 |
 | portal/ | 画面のHTML、CSS、JavaScript |
 | sql/ | SQLiteのスキーマと初期データ取り込み処理 |
@@ -234,11 +234,18 @@ PCでは中央の境界をドラッグして相談欄の幅を変えられます
 
 歯車から「計画適用前」の日時を選ぶと、DB全体と対象原稿を復元できます。適用後に対象原稿を手動で変更していた場合は復元を中止します。元のファイルのバックアップも別途保管してください。
 
-### 自宅Wi-Fiからスマホで開く
+### Cloudflare Tunnelから開く
 
-Dev ContainerとVS Codeの8765番ポート転送を起動したまま、Mac側のターミナルで novel-maker に移動し、`python3 mobile.py` を実行します。複数のアドレスがある場合は `--ip` にMacのWi-FiのIPv4アドレスを指定します。追加インストールは不要です。
+Cloudflare Accessで認証する既存のTunnelを使います。転送先は `http://127.0.0.1:8765` です。Dev ContainerとVS Codeのポート転送を起動しておきます。
 
-同じWi-Fiのスマホから表示されたHTTPSアドレスを開きます。自己署名証明書のため警告が表示されます。端末で証明書のSHA-256指紋を確認して、Macの `private/mobile.txt` と一致する場合だけ接続してください。同ファイルにログイン情報があります。共有中は編集やAI操作も可能です。信頼できる家庭内ネットワークで使用し、ログイン情報は共有しないでください。Ctrl+Cまたは2時間後に停止します。起動のたびに証明書とパスワードが変わります。
+初回は novel-maker 直下で、ブラウザで開く公開URLを1行で保存します。例のドメインは自分のものに置き換えてください。パスや認証情報は不要です。
+
+```sh
+mkdir -p private
+printf '%s\n' 'https://novel.example.com' > private/tunnel-origin.txt
+```
+
+このファイルはGit管理外です。設定はPOSTごとに読み直します。削除すると外部URLからの編集は無効になります。閲覧を含むアクセス制御はCloudflare Access側で行います。ローカルでは従来どおり http://localhost:8765 を使えます。
 
 ## コンセプトアート
 
