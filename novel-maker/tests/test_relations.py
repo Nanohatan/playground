@@ -1,8 +1,9 @@
 import sqlite3
 import unittest
+from backend.paths import SCHEMA
 
-import editor
-import relations
+from backend import editor
+from backend import relations
 
 
 class RelationsTest(unittest.TestCase):
@@ -10,7 +11,7 @@ class RelationsTest(unittest.TestCase):
         self.db = db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
         db.row_factory = sqlite3.Row
-        self.schema = (editor.BASE / "schema.sql").read_text()
+        self.schema = SCHEMA.read_text()
         db.executescript(self.schema.split("PRAGMA foreign_keys")[0])
         db.execute("INSERT INTO scenes VALUES(0,'','')")
         db.executemany("INSERT INTO facts VALUES(?,'人物',?,'説明',?,0)",

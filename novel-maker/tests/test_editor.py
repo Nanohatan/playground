@@ -2,10 +2,11 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 from unittest.mock import patch
 
-import editor
+from backend import editor
 import wiki
 
 
@@ -17,7 +18,7 @@ class EditorTests(unittest.TestCase):
         self.db = sqlite3.connect(self.root / "story.sqlite")
         self.addCleanup(self.db.close)
         self.db.row_factory = sqlite3.Row
-        self.db.executescript((editor.BASE / "schema.sql").read_text())
+        self.db.executescript(SCHEMA.read_text())
         self.fact = dict(subject="澪", kind="人物", predicate="一人称", value="私", target=None)
         with self.db:
             editor.commit(self.db, editor.snapshot(self.db)[0], [self.fact])
@@ -26,11 +27,11 @@ class EditorTests(unittest.TestCase):
         token = editor.snapshot(self.db)[0]
         def call(route, **kw):
             return editor.action(self.root,self.db,"/character/"+route,dict(token=token,**kw))
-        with patch("editor.ask",return_value='{"一人称":"僕","基本性格":"慎重","未知":"無視","外見":"短髪"}'):
+        with patch("backend.editor.ask",return_value='{"一人称":"僕","基本性格":"慎重","未知":"無視","外見":"短髪"}'):
             result=call("suggest", source="澪",name="澪",values={"外見":"長髪"})
             self.assertEqual(result,{"suggestions":{"基本性格":"慎重"}})
         self.assertEqual(editor.snapshot(self.db)[0],token)
-        with patch("editor.ask",side_effect=AssertionError),self.db:
+        with patch("backend.editor.ask",side_effect=AssertionError),self.db:
             call("create",name="灯",values={})
         with self.assertRaises(ValueError),self.db:
             call("create",name="花",values={})
@@ -50,7 +51,7 @@ class EditorTests(unittest.TestCase):
 
     def test_style_is_separate(self):
         token = editor.snapshot(self.db)[0]
-        with patch("editor.ask", return_value="短文を中心にする") as ask:
+        with patch("backend.editor.ask", return_value="短文を中心にする") as ask:
             notes = editor.action(self.root, self.db, "/style", {"text": "文体見本"})
         self.assertNotIn("澪", ask.call_args.args[0])
         path = self.root / "source/style.md"
@@ -64,7 +65,7 @@ class EditorTests(unittest.TestCase):
     def test_legacy_not_sent(self):
         with self.db:
             self.db.execute("UPDATE evidence SET status='旧稿・本文',excerpt='サンプル原文'")
-        with patch("editor.ask", return_value="{}") as ask:
+        with patch("backend.editor.ask", return_value="{}") as ask:
             editor.suggest_profile(self.db, dict(token=editor.snapshot(self.db)[0],name="灯",values={}))
         self.assertNotIn("サンプル原文", ask.call_args.args[0])
         self.assertNotIn("澪", ask.call_args.args[0])
@@ -72,7 +73,7 @@ class EditorTests(unittest.TestCase):
     def test_direct_person_edit(self):
         payload = dict(name="澪", token=editor.snapshot(self.db)[0],
                        values={"一人称":"僕","二人称":"君","口調":"丁寧"})
-        with patch("editor.ask", side_effect=AssertionError), self.db:
+        with patch("backend.editor.ask", side_effect=AssertionError), self.db:
             self.assertEqual(editor.action(self.root,self.db,"/character/save",payload),{"count":3})
         token, rows = editor.snapshot(self.db)
         self.assertEqual({r["predicate"]:r["value"] for r in rows},payload["values"])
@@ -104,7 +105,7 @@ class EditorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             save(name='美緒',newName='兄さん',values={'外見':'長髪'})
         self.assertEqual(before,editor.snapshot(db)[0])
-        with patch('editor.ask',return_value='短い髪') as ask:
+        with patch('backend.editor.ask',return_value='短い髪') as ask:
             self.assertEqual(editor.action(self.root,db,'/character/describe',{'portrait':image}),
                              {'description':'短い髪'})
             self.assertEqual(ask.call_args.kwargs['image'],bytes.fromhex('ffd8ffd9'))

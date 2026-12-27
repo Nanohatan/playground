@@ -2,22 +2,21 @@
 import argparse
 import base64
 import subprocess
-import manuscripts as drafts_api
+from backend import manuscripts as drafts_api
 from urllib.parse import urlsplit
 
-import artwork
-import editor
-import cli_status
+from backend import artwork
+from backend import editor
+from backend import cli_status
 import threading
 from contextlib import nullcontext
-import project
-import relations
+from backend import project
+from backend import relations
 import json
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
-root = Path(__file__).resolve().parent
+from backend.paths import ROOT as root, IMPORT_SQL, PORTAL, SCHEMA
 data = root / "data"
 write_lock = threading.Lock()
 
@@ -60,10 +59,10 @@ def render(db, directory=None, embed=False):
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
                    drafts=manuscripts(db, directory))
-    template = (root / "wiki.html").read_text()
-    for key, path in (("FORMS", "edit.html"), ("CSS", "portal/layout.css"),
-                      ("EDITOR", "portal/editor.js"), ("WRITER", "portal/writer.js"), ("ANALYSIS", "portal/analysis.js"), ("CONSULT", "portal/consult.js"), ("APP", "portal/app.js")):
-        template = template.replace("__"+key+"__", (root / path).read_text())
+    template = (PORTAL / "wiki.html").read_text()
+    for key, path in (("FORMS", "edit.html"), ("CSS", "layout.css"),
+                      ("EDITOR", "editor.js"), ("WRITER", "writer.js"), ("ANALYSIS", "analysis.js"), ("CONSULT", "consult.js"), ("APP", "app.js")):
+        template = template.replace("__"+key+"__", (PORTAL / path).read_text())
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 
 
@@ -130,12 +129,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     data.mkdir(exist_ok=True)
     with sqlite3.connect(data / "story.sqlite") as db:
-        db.executescript((root / "schema.sql").read_text())
+        db.executescript(SCHEMA.read_text())
         seed = data / "seed.json"
         if seed.exists() and not project.identifier(db) and not db.execute("SELECT 1 FROM scenes").fetchone():
             db.execute("CREATE TEMP TABLE seed(payload TEXT)")
             db.execute("INSERT INTO seed VALUES (?)", (seed.read_text(),))
-            db.executescript((root / "import.sql").read_text())
+            db.executescript(IMPORT_SQL.read_text())
     output = root / "private/index.html"
     output.parent.mkdir(exist_ok=True)
     output.write_bytes(page(embed=True))

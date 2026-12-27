@@ -2,12 +2,13 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 from unittest.mock import patch
 
-import editor
-import relations
-import backups
+from backend import editor
+from backend import relations
+from backend import backups
 
 
 class ConsultationTest(unittest.TestCase):
@@ -19,7 +20,7 @@ class ConsultationTest(unittest.TestCase):
         self.db=sqlite3.connect(self.root/"data/story.sqlite")
         self.addCleanup(self.db.close)
         self.db.row_factory=sqlite3.Row
-        self.db.executescript((editor.BASE/"schema.sql").read_text())
+        self.db.executescript(SCHEMA.read_text())
         with self.db:
             editor.commit(self.db,editor.snapshot(self.db)[0],[
                 dict(subject="澪",kind="人物",predicate="出身",value="港",target=None)])
@@ -28,7 +29,7 @@ class ConsultationTest(unittest.TestCase):
         self.before=editor.snapshot(self.db)[0]
 
     def call(self,op,**args):
-        with self.db, patch("editor.ask",return_value=self.answer) as ask:
+        with self.db, patch("backend.editor.ask",return_value=self.answer) as ask:
             result=editor.action(self.root,self.db,"/consult/"+op,args)
             if ask.called:
                 self.prompt=ask.call_args.args[0]
@@ -105,9 +106,9 @@ class ConsultationTest(unittest.TestCase):
     def test_stale_and_failure(self):
         payload=self.make_plan()
         path=self.root/"manuscript/rewrite"/self.doc["id"]
-        with patch('backups.snapshot',side_effect=OSError), self.assertRaises(OSError):
+        with patch('backend.backups.snapshot',side_effect=OSError), self.assertRaises(OSError):
             self.call("apply",**payload)
-        with patch('plan_files.write',side_effect=OSError), self.assertRaises(OSError):
+        with patch('backend.plan_files.write',side_effect=OSError), self.assertRaises(OSError):
             self.call("apply",**payload)
         self.assertEqual(path.read_text(),self.doc["body"])
         self.assertEqual(editor.snapshot(self.db)[0],self.before)
@@ -144,7 +145,7 @@ class ConsultationTest(unittest.TestCase):
         self.assertEqual(relations.facts(self.db)[0]["value"],"山村")
 
     def test_ambiguous_quote_and_overlap(self):
-        from plan_apply import patch_text
+        from backend.plan_apply import patch_text
         with self.assertRaises(ValueError):
             patch_text("港から港へ",[("港","町")])
         with self.assertRaises(ValueError):

@@ -1,10 +1,11 @@
 import sqlite3
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 from unittest.mock import patch
 
-import editor
+from backend import editor
 import wiki
 
 
@@ -15,7 +16,7 @@ class ManuscriptTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.db = sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)
-        self.db.executescript((editor.BASE/'schema.sql').read_text())
+        self.db.executescript(SCHEMA.read_text())
         self.doc = self.request('create', episode=1, title='出発')
 
     def request(self, op, **data):
@@ -32,7 +33,7 @@ class ManuscriptTest(unittest.TestCase):
         self.assertEqual({x['body'] for x in wiki.manuscripts(self.db,self.root)}, {'一稿','別稿'})
 
     def test_chat_isolated(self):
-        with patch('editor.ask',return_value='回答') as ask:
+        with patch('backend.editor.ask',return_value='回答') as ask:
             result = self.request('chat',id=self.doc['id'],body='途中の本文',question='どう思う？',
                                   history=[['相談','前の回答']])
             self.assertEqual(result['reply'],'回答')
@@ -50,7 +51,7 @@ class ManuscriptTest(unittest.TestCase):
     def test_revision(self):
         import json
         body='🌙雪の夜。'
-        with patch('editor.ask', return_value='　冬の夜') as ask:
+        with patch('backend.editor.ask', return_value='　冬の夜') as ask:
             result=self.request('chat',id=self.doc['id'],body=body,question='推敲',mode='revise',
                                 selection={'start':1,'end':4})
             self.assertEqual(result['reply'],'　冬の夜')
@@ -73,7 +74,7 @@ class ManuscriptTest(unittest.TestCase):
                             dict(subject='律',predicate='性格',value='秘密の設定')],
                      relationships=[dict(subject='澪',predicate='兄',target='律',description='兄妹')],
                      last='過去の本文',summaries=['別の要約'])
-        with patch('rewrite.fetch_context',return_value=context) as fetch, patch('editor.ask',return_value='回答') as ask:
+        with patch('rewrite.fetch_context',return_value=context) as fetch, patch('backend.editor.ask',return_value='回答') as ask:
             self.request('chat',id=other['id'],body='未選択本文',history=[['相談','未選択履歴']],
                          question='確認',references=refs)
             fetch.assert_called_once_with(self.root,2)

@@ -24,8 +24,8 @@ function load(html,model) {
   function visit(url){win.location.hash=url;win.onhashchange();return elements.view.innerHTML}
   return {elements,visit,win};
 }
-const html=fs.readFileSync(base+'wiki.html','utf8')
- .replace('__FORMS__',fs.readFileSync(base+'edit.html','utf8'))
+const html=fs.readFileSync(base+'portal/wiki.html','utf8')
+ .replace('__FORMS__',fs.readFileSync(base+'portal/edit.html','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))

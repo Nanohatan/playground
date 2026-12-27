@@ -2,7 +2,7 @@
 import base64
 import uuid
 
-from editor import decode_portrait
+from backend.editor import decode_portrait
 
 
 def catalog(db, embed=False):

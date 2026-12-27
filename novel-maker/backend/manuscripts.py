@@ -8,7 +8,7 @@ import re
 import tempfile
 import uuid
 
-import project
+from backend import project
 
 NAME = re.compile(r"episode-(\d+)(?:-.*)?\.md")
 
@@ -128,7 +128,7 @@ def references(root, db, episode, options):
     """Only pass explicitly requested material to the writing model."""
     import asyncio
     from rewrite import fetch_context
-    from outline import read
+    from backend.outline import read
 
     if not isinstance(options, dict) or set(options)-{"names","plot","style","previous","synopsis","body","history"}:
         raise ValueError("参照資料を確認してください。")

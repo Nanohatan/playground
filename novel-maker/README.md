@@ -14,6 +14,21 @@ python -m unittest -v
 
 一時DBに澪の現在地を「港」と登録し、「受信室」に変更します。重複更新の拒否、原稿の出力、MCP 再起動後の引き継ぎが成功すると `OK` と表示されます。テストに Claude の認証は不要です。
 
+### ディレクトリ構成
+
+| 場所 | 内容 |
+| --- | --- |
+| ルート | 起動用の wiki.py、server.py、generate.py、rewrite.py、mobile.py |
+| backend/ | 設定・原稿・作品管理、AI連携などの内部処理 |
+| portal/ | 画面のHTML、CSS、JavaScript |
+| sql/ | SQLiteのスキーマと初期データ取り込み処理 |
+| tests/ | PythonとNode.jsのテスト |
+| source/・manuscript/ | 入力資料と原稿 |
+| data/・private/ | 作品DB、バックアップ、出力したHTMLなど |
+
+コマンドは novel-maker 直下で実行します。MCPのテストだけを実行する場合は `python -m unittest -v tests.test_story` を使います。
+
+
 ## 作品ポータル
 
 コンテナ起動時に Web サーバーが立ち上がります。すでに開いているコンテナでは古いサーバーを停止し、次のコマンドで起動します。
@@ -69,7 +84,7 @@ Dev Container で初回に `python wiki.py` を実行すると既存DBにもテ�
 python wiki.py --serve
 ```
 
-HTML の再作成だけなら `python wiki.py` を使います。DB が空で `data/seed.json` があるときは、抽出済みの初期データを復元します。原稿だけから自動で出典を付ける機能はありません。[スキーマ](schema.sql)の evidence に話名・原稿行・引用・情報の区分を保存し、生成後の新規記録にはシーン番号を表示します。
+HTML の再作成だけなら `python wiki.py` を使います。DB が空で `data/seed.json` があるときは、抽出済みの初期データを復元します。原稿だけから自動で出典を付ける機能はありません。[スキーマ](sql/schema.sql)の evidence に話名・原稿行・引用・情報の区分を保存し、生成後の新規記録にはシーン番号を表示します。
 
 `source/` の自作資料（UTF-8 の txt、md）、`data/`、`private/`、`manuscript/` は Git 管理外です。閲覧用 HTML にも試作原稿の全文、変更履歴、設定の出典が含まれるため、公開時は注意してください。閲覧だけなら Claude への送信はありません。別作品を始める場合はこれらのディレクトリを作品ごとに分けてください。
 
@@ -82,7 +97,7 @@ HTML の再作成だけなら `python wiki.py` を使います。DB が空で `d
 - 原稿には `manuscript/rewrite/episode-*.md` と SQLite に登録した本文を表示します。話数は原稿ファイルの話番号の種類数です。各話の更新日時が最も新しい稿を集計に使います。設定編集の前後は変更履歴で確認できます。
 - オフライン版では編集・生成はできません。サーバー版の更新後に `python wiki.py` で再出力してください。
 
-画面のテストは Node.js 22 以降で `node --test portal/portal.test.cjs` を実行します。
+画面のテストは Node.js 22 以降で `node --test tests/portal.test.cjs` を実行します。
 
 ## 別稿を試す
 

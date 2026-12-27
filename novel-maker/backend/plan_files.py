@@ -6,7 +6,7 @@ import re
 import sqlite3
 import tempfile
 
-import manuscripts
+from backend import manuscripts
 
 
 def location(directory, name):

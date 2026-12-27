@@ -1,7 +1,7 @@
 """Run one Codex rewrite in the Dev Container without changing previous drafts."""
 import argparse
-import project
-import cli_status
+from backend import project
+from backend import cli_status
 import asyncio
 import json
 import sys
@@ -55,7 +55,7 @@ def load_context(root, episode=None):
         detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
         raise SystemExit(
             f"story/context の取得失敗（{detail}）。Codex は未実行です。"
-            " コンテナ内で python -m unittest -v test_story を確認してください。"
+            " コンテナ内で python -m unittest -v tests.test_story を確認してください。"
         ) from exc
 
 
@@ -73,7 +73,7 @@ def rewrite(root, model, episode, use_outline=False):
             raise SystemExit(f"資料がありません {path}")
         materials.append(f"【{path.name}】\n{path.read_text(encoding='utf-8')}")
     if use_outline:
-        from outline import for_writing
+        from backend.outline import for_writing
         materials.append(for_writing(root, episode))
     context = load_context(root, episode)
     if directory != root and not materials and not context["facts"]:

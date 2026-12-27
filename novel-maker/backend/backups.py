@@ -3,15 +3,15 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 import json
-import project
-import plan_files
+from backend import project
+from backend import plan_files
 import uuid
 import os
 import re
 import sqlite3
 import tempfile
 
-BASE = Path(__file__).resolve().parent
+from backend.paths import IMPORT_SQL, SCHEMA
 NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore|fresh|plan|undo)\.sqlite")
 SETTINGS = ("entities", "relation_types", "facts", "evidence", "relationships", "edit_log", "portraits", "concept_art", "art_tags", "analyses", "consultations")
 TABLES = ("work", "project_info", "outlines", "scenes") + SETTINGS
@@ -49,10 +49,10 @@ def initial(db, seed):
     payload = json.loads(seed.read_text())
     if not isinstance(payload, dict) or not payload.get("facts") or not isinstance(payload["facts"], list):
         raise ValueError("初期設定が空か、形式が不正です。")
-    db.executescript((BASE / "schema.sql").read_text())
+    db.executescript(SCHEMA.read_text())
     db.execute("CREATE TEMP TABLE seed(payload TEXT)")
     db.execute("INSERT INTO seed VALUES (?)", (json.dumps(payload),))
-    db.executescript((BASE / "import.sql").read_text())
+    db.executescript(IMPORT_SQL.read_text())
 
 
 def replace(db, source, tables):
@@ -107,7 +107,7 @@ def action(root, db, operation, payload):
             saved = snapshot(data, operation)
             archive(data, db)
             with closing(sqlite3.connect(":memory:")) as empty:
-                empty.executescript((BASE / "schema.sql").read_text())
+                empty.executescript(SCHEMA.read_text())
                 replace(db, empty, TABLES)
             db.execute("INSERT INTO work VALUES(?)", (title.strip(),))
             db.execute("INSERT OR REPLACE INTO active_project VALUES(1,?)", (uuid.uuid4().hex,))

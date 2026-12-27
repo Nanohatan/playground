@@ -3,12 +3,12 @@ from collections import defaultdict
 import json
 import sqlite3
 
-import backups
-import consultation
-import editor
-import outline
-import plan_files
-import project
+from backend import backups
+from backend import consultation
+from backend import editor
+from backend import outline
+from backend import plan_files
+from backend import project
 
 
 def patch_text(text, edits):

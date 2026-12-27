@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -56,7 +57,7 @@ class StoryTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_confirmed_edit(self):
         import sqlite3
-        import editor
+        from backend import editor
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -65,7 +66,7 @@ class StoryTest(unittest.IsolatedAsyncioTestCase):
             (root / "source/old.txt").write_text("旧稿本文")
             with sqlite3.connect(root / "data/story.sqlite") as db:
                 db.row_factory = sqlite3.Row
-                db.executescript((editor.BASE / "schema.sql").read_text())
+                db.executescript(SCHEMA.read_text())
                 token, _ = editor.snapshot(db)
             change = dict(subject="澪", kind="人物", predicate="一人称", value="私", target=None)
             await editor.save(root, token, [change])

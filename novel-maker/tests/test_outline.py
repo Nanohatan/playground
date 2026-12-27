@@ -2,11 +2,12 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 from unittest.mock import patch
 
-import editor
-import outline
+from backend import editor
+from backend import outline
 
 
 class OutlineTest(unittest.TestCase):
@@ -18,7 +19,7 @@ class OutlineTest(unittest.TestCase):
         (self.root / "source").mkdir()
         self.db = sqlite3.connect(self.root / "data/story.sqlite")
         self.addCleanup(self.db.close)
-        self.db.executescript((editor.BASE / "schema.sql").read_text())
+        self.db.executescript(SCHEMA.read_text())
         self.event = dict(title="鍵", trigger="閉館の鐘", action="澪が鍵を返す", change="扉が閉まる")
         self.plan = dict(episode=1, revision=0, goal="再会", events=[self.event])
 
@@ -43,7 +44,7 @@ class OutlineTest(unittest.TestCase):
         context = {"facts": ["設定A"], "last": "除外する文章", "summaries": ["要約A"]}
         for mode, n in [("next", 3), ("sequence", 4)]:
             with patch("rewrite.fetch_context", return_value=context), patch(
-                "editor.ask", return_value=json.dumps([self.event] * n)
+                "backend.editor.ask", return_value=json.dumps([self.event] * n)
             ) as ask:
                 self.assertEqual(len(self.request("suggest", mode=mode)["events"]), n)
                 prompt = ask.call_args.args[0]
@@ -65,7 +66,7 @@ class OutlineTest(unittest.TestCase):
         context = {"facts":["人物設定"], "relationships":["師弟"], "last":"原稿の末尾"}
         items = [["鍵を返す","駅へ向かう","友人に会う"],["帰宅する"],["鍵を手渡す","別れる"]]
         with patch("rewrite.fetch_context",return_value=context) as fetch, patch(
-                "editor.ask",side_effect=[json.dumps(items),"扉が鳴った。"]) as ask:
+                "backend.editor.ask",side_effect=[json.dumps(items),"扉が鳴った。"]) as ask:
             self.assertEqual(self.request("preview",mode="summary",events=[])["choices"],items)
             fetch.assert_called_once_with(self.root,1)
             first = ask.call_args.args[0]
@@ -89,7 +90,7 @@ class OutlineTest(unittest.TestCase):
     def test_write_choice(self):
         items = ['出会う','別れる']
         with patch('rewrite.fetch_context',return_value={'facts':[]}), patch(
-                'editor.ask',return_value='# 第1話\n二人は出会った。') as ask:
+                'backend.editor.ask',return_value='# 第1話\n二人は出会った。') as ask:
             draft = self.request('write',items=items,style='三人称')
             prompt = ask.call_args.args[0]
             for word in items+['三人称']:

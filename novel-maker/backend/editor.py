@@ -3,8 +3,8 @@ import asyncio
 import hashlib
 import base64
 import binascii
-import project
-import cli_status
+from backend import project
+from backend import cli_status
 import json
 import os
 import subprocess
@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+from backend.paths import ROOT
 KINDS = ("人物", "場所", "世界", "物", "事件", "伏線")
 
 
@@ -80,7 +80,7 @@ async def save(root, token, changes):
     from mcp.client.stdio import stdio_client
 
     params = StdioServerParameters(command=sys.executable,
-        args=[str(BASE / "server.py"), "--editor"], env={"STORY_ROOT": str(root)})
+        args=[str(ROOT / "server.py"), "--editor"], env={"STORY_ROOT": str(root)})
     async with stdio_client(params) as streams, ClientSession(*streams) as client:
         await client.initialize()
         result = await client.call_tool("apply_edits", {"snapshot": token, "changes": changes})
@@ -225,13 +225,13 @@ def edit_character(db, payload, create=False):
 
 def action(root, db, route, payload):
     if route in ("/art/save", "/art/delete"):
-        import artwork
+        from backend import artwork
         return artwork.save(db, route, payload)
     if route.startswith("/consult/"):
-        import consultation
+        from backend import consultation
         return consultation.handle(root, db, route, payload, ask)
     if route.startswith("/analysis/"):
-        import analysis
+        from backend import analysis
         return analysis.handle(root, db, route, payload, ask)
     if route == "/character/describe":
         raw = decode_portrait(payload.get("portrait"))
@@ -249,20 +249,20 @@ def action(root, db, route, payload):
     if route == "/character/save":
         return edit_character(db, payload)
     if route.startswith("/draft/"):
-        import manuscripts
+        from backend import manuscripts
         return manuscripts.handle(root, db, route, payload, ask)
     if route.startswith("/projects/"):
-        import backups
+        from backend import backups
         return backups.projects(root, db, route.split("/")[-1], payload)
     if route == "/cli/status":
         return cli_status.check(root)
     if route == "/cli/test":
         return cli_status.probe(ask)
     if route.startswith("/backup/"):
-        import backups
+        from backend import backups
         return backups.action(root, db, route[len("/backup/"):], payload)
     if route == "/relations":
-        import relations
+        from backend import relations
         if not isinstance(payload, dict) or set(payload) != {
             "source_id", "target_id", "type_id", "description", "valid_from", "valid_to", "relation_id"
         }:
@@ -275,7 +275,7 @@ def action(root, db, route, payload):
         db.execute("INSERT OR REPLACE INTO project_info VALUES(1,?)", (synopsis,))
         return {"ok": True}
     if route.startswith("/outline/"):
-        import outline
+        from backend import outline
         return outline.handle(root, db, route, payload, ask)
     if route == "/apply":
         asyncio.run(save(root, payload["snapshot"], validate(snapshot(db)[1], payload["changes"])))

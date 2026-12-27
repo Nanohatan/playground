@@ -4,11 +4,11 @@ import json
 import uuid
 from pathlib import Path
 
-import editor
-import manuscripts
-import outline
-import project
-import relations
+from backend import editor
+from backend import manuscripts
+from backend import outline
+from backend import project
+from backend import relations
 
 
 def source_document(root, db, name):

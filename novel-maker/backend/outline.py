@@ -2,7 +2,7 @@
 import asyncio
 import json
 import sqlite3
-import project
+from backend import project
 
 
 FIELDS = ("title", "trigger", "action", "change")
@@ -192,5 +192,5 @@ def write_choice(root, db, payload, ask, episode, goal):
         path = save_draft(directory, episode, text)
     except SystemExit as exc:
         raise ValueError(str(exc)) from exc
-    from manuscripts import document
+    from backend.manuscripts import document
     return document(path)

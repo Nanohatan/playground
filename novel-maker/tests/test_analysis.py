@@ -2,11 +2,12 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 from unittest.mock import patch
 
-import editor
-import relations
+from backend import editor
+from backend import relations
 
 
 class AnalysisTest(unittest.TestCase):
@@ -17,7 +18,7 @@ class AnalysisTest(unittest.TestCase):
         self.db = sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)
         self.db.row_factory = sqlite3.Row
-        self.db.executescript((editor.BASE/'schema.sql').read_text())
+        self.db.executescript(SCHEMA.read_text())
         self.doc = editor.action(self.root,self.db,'/draft/create',
                                  dict(episode=2,body='# 第2話\n僕は船乗りだ。'))
         self.fact = dict(subject='澪',kind='人物',predicate='一人称',value='私',target=None)
@@ -30,7 +31,7 @@ class AnalysisTest(unittest.TestCase):
             dict(self.fact,predicate='出身',value='港',quote='港で育った')])
 
     def request(self,action,**params):
-        with self.db,patch('editor.ask',return_value=json.dumps(self.result)):
+        with self.db,patch('backend.editor.ask',return_value=json.dumps(self.result)):
             return editor.action(self.root,self.db,'/analysis/'+action,
                                  dict(id=self.doc['id'],version=self.doc['version'],**params))
 

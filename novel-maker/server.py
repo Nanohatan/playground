@@ -1,6 +1,7 @@
 import os
-import relations
-import project
+from backend.paths import SCHEMA
+from backend import relations
+from backend import project
 import sqlite3
 import sys
 from pathlib import Path
@@ -29,12 +30,12 @@ def connect():
         db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) if path.exists() else sqlite3.connect(":memory:")
         db.row_factory = sqlite3.Row
         if not path.exists():
-            db.executescript(Path(__file__).with_name("schema.sql").read_text())
+            db.executescript(SCHEMA.read_text())
         return db
     (root / "data").mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(root / "data/story.sqlite")
     db.row_factory = sqlite3.Row
-    db.executescript(Path(__file__).with_name("schema.sql").read_text())
+    db.executescript(SCHEMA.read_text())
     return db
 
 
@@ -97,7 +98,7 @@ def submit(revision: int, summary: str, facts: list[Fact], body: str = "") -> in
 
 def apply_edits(snapshot: str, changes: list[Fact]) -> dict[str, int]:
     """確認済みの設定変更をまとめて反映する。"""
-    from editor import commit
+    from backend.editor import commit
     with connect() as db:
         return {"count": commit(db, snapshot, [f.model_dump() for f in changes])}
 

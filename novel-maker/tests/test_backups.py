@@ -2,11 +2,12 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from backend.paths import SCHEMA
 from pathlib import Path
 from unittest.mock import patch
 
-import backups
-import editor
+from backend import backups
+from backend import editor
 
 
 class BackupTest(unittest.TestCase):
@@ -37,7 +38,7 @@ class BackupTest(unittest.TestCase):
         return self.db.execute('SELECT value FROM facts').fetchone()[0]
 
     def test_art(self):
-        import artwork
+        from backend import artwork
         def save(**fields):
             with self.db:
                 return editor.action(self.root,self.db,"/art/save",fields)
@@ -82,7 +83,7 @@ class BackupTest(unittest.TestCase):
             editor.action(self.root,self.db,'/backup/reset',{})
         with self.assertRaises(ValueError):
             self.request('restore',name='../story.sqlite')
-        with patch('backups.snapshot',side_effect=OSError), self.assertRaises(OSError):
+        with patch('backend.backups.snapshot',side_effect=OSError), self.assertRaises(OSError):
             self.request('reset')
         self.seed.write_text('{}')
         with self.assertRaises(ValueError):
@@ -98,7 +99,7 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(self.value(),'私')
 
     def test_fresh_project(self):
-        import project
+        from backend import project
         import wiki
         old = self.root/'manuscript/rewrite/episode-001.md'
         old.parent.mkdir(parents=True)
@@ -108,7 +109,7 @@ class BackupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.request('fresh', title=' ')
         saved = self.request('fresh', title='新作')['saved']
-        self.db.executescript((editor.BASE/'schema.sql').read_text())
+        self.db.executescript(SCHEMA.read_text())
         for table in backups.TABLES:
             if table not in ('work','relation_types'):
                 self.assertEqual(self.db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)

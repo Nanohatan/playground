@@ -3,10 +3,10 @@ import hashlib
 import json
 import uuid
 
-import analysis
-import manuscripts
-import project
-import relations
+from backend import analysis
+from backend import manuscripts
+from backend import project
+from backend import relations
 
 
 def materials(root, db, include_text):
@@ -107,7 +107,7 @@ def load(db, key):
 
 def handle(root,db,route,payload,ask):
     if route in ("/consult/apply","/consult/verify"):
-        import plan_apply
+        from backend import plan_apply
         return plan_apply.handle(root,db,route,payload,ask)
     if route=="/consult/list":
         return {"threads":[dict(id=k,title=t) for k,t in db.execute(
