@@ -5,36 +5,66 @@
     {
       "title": "OSと仮想化の仕組み",
       "chapters": {
-        "01-processes.html": "プログラムが動くとはどういうことか",
-        "02-virtual-machines.html": "仮想マシンの境界を測る"
+        "01-processes.html": {
+          "title": "プログラムが動くとはどういうことか",
+          "summary": "C++ の出力を追い、プロセスを起動する仕組みを調べます。"
+        },
+        "02-virtual-machines.html": {
+          "title": "仮想マシンの境界を測る",
+          "summary": "Lima で Ubuntu を2台起動し、カーネルと CPU の見え方を比較します。"
+        }
       }
     },
     {
       "title": "環境構築の自動化",
       "chapters": {
-        "03-provisioning.html": "初回起動をコードにする",
-        "04-ansible.html": "Ansible で状態のずれを直す"
+        "03-provisioning.html": {
+          "title": "初回起動をコードにする",
+          "summary": "cloud-init と Lima を使って開発ツールの導入を自動化します。"
+        },
+        "04-ansible.html": {
+          "title": "Ansible で状態のずれを直す",
+          "summary": "設定のずれを検出し、Playbook で元の状態に戻します。"
+        }
       }
     },
     {
       "title": "コンテナの内部構造",
       "chapters": {
-        "05-isolation.html": "Linux の隔離機能を一つずつ試す",
-        "06-minibox.html": "C++ で小さな実行環境を作る",
-        "07-runtimes.html": "同じコマンドを異なる環境で動かす"
+        "05-isolation.html": {
+          "title": "Linux の隔離機能を一つずつ試す",
+          "summary": "名前空間や cgroups を使って、見える範囲と使える資源を変えます。"
+        },
+        "06-minibox.html": {
+          "title": "C++ で小さな実行環境を作る",
+          "summary": "プロセスとホスト名を分離するコマンドを自作し、テストします。"
+        },
+        "07-runtimes.html": {
+          "title": "同じコマンドを異なる環境で動かす",
+          "summary": "Docker と Podman でユーザー ID と起動時間を比較します。"
+        }
       }
     },
     {
       "title": "IaCと再現性",
       "chapters": {
-        "08-opentofu.html": "OpenTofu は何を覚えているのか",
-        "09-nix.html": "Nix で開発ツールを固定する"
+        "08-opentofu.html": {
+          "title": "OpenTofu は何を覚えているのか",
+          "summary": "コンテナを一つ消し、State と実際の環境の差分を調べます。"
+        },
+        "09-nix.html": {
+          "title": "Nix で開発ツールを固定する",
+          "summary": "開発シェルを作り、依存関係のどこまでが固定されるか確認します。"
+        }
       }
     },
     {
       "title": "総合演習",
       "chapters": {
-        "10-rebuild.html": "総合演習　別の VM で作り直す"
+        "10-rebuild.html": {
+          "title": "総合演習　別の VM で作り直す",
+          "summary": "新しい仮想マシンに開発環境を再構築し、同じテストを通します。"
+        }
       }
     }
   ]

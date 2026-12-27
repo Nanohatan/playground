@@ -56,3 +56,17 @@ function setupSearch() {
 }
 
 setupSearch();
+
+const menu = document.querySelector('#menu');
+const chapters = document.querySelector('#chapters');
+function toggleMenu(open) {
+  menu.setAttribute('aria-expanded', String(open));
+  chapters.classList.toggle('open', open);
+}
+menu.addEventListener('click', () => toggleMenu(!chapters.classList.contains('open')));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && chapters.classList.contains('open')) {
+    toggleMenu(false);
+    menu.focus();
+  }
+});

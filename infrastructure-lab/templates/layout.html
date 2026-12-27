@@ -8,23 +8,44 @@
   <script defer src="/assets/search.js"></script>
   <script defer src="/assets/copy.js"></script>
 </head>
-<body>
-<header id="top">
-  <div>
-    <strong><a href="/">INFRASTRUCTURE LAB</a>　/　$part</strong>
+<body id="top">
+<a class="skip" href="#main">本文へ移動</a>
+<div class="layout">
+  <div class="sidebar">
+    <header>
+      <a class="brand" href="/">
+        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path d="M18 3 33 11 18 19 3 11Z M3 18 18 26 33 18 M3 25 18 33 33 25"/>
+        </svg>
+        Infrastructure Lab
+      </a>
+      <button id="menu" aria-controls="chapters" aria-expanded="false" type="button">目次</button>
+    </header>
+    <form role="search" id="search" hidden>
+      <label for="query">教材内検索</label>
+      <div class="search-row">
+        <input id="query" type="search" placeholder="全${count}章から検索" autocomplete="off">
+        <button type="submit" aria-label="検索">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+          </svg>
+        </button>
+      </div>
+      <output aria-live="polite"></output>
+      <div id="matches"></div>
+    </form>
+    <nav id="chapters" aria-label="教材の目次">
+$sidebar
+    </nav>
+  </div>
+  <main id="main" tabindex="-1">
+    $breadcrumb
     <h1>$title</h1>
     $description
-  </div>
-</header>
-<main>
-  <form role="search" id="search" hidden>
-    <label for="query">全${count}章を検索</label>
-    <input id="query" type="search" placeholder="例　PID 名前空間、execve、Ansible" autocomplete="off">
-    <output aria-live="polite"></output>
-    <div id="matches"></div>
-  </form>
 $content
 $pager
-</main>
+    <a class="to-top" href="#top">ページの先頭へ ↑</a>
+  </main>
+</div>
 </body>
 </html>

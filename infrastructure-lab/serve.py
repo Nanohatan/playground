@@ -48,10 +48,10 @@ def catalog():
     course = json.loads((ROOT / "course.json").read_text(encoding="utf-8"))
     pages = {}
     for i, group in enumerate(course["parts"], 1):
-        for filename, title in group["chapters"].items():
+        for filename, chapter in group["chapters"].items():
             pages["/chapters/" + filename] = {
                 "number": len(pages) + 1,
-                "title": title,
+                **chapter,
                 "part": f"第{i}部　{group['title']}",
             }
     return course, pages
@@ -59,6 +59,22 @@ def catalog():
 
 def heading(page):
     return f"{page['number']:02}　{page['title']}"
+
+
+def sidebar(pages, path):
+    active = ' aria-current="page"'
+    lines = [f'<a href="/"{active if path not in pages else ""}>教材トップ</a>']
+    part = None
+    for url, page in pages.items():
+        if part != page["part"]:
+            part = page["part"]
+            lines.append(f'<strong>{escape(part)}</strong>')
+        current = active if url == path else ""
+        lines.append(
+            f'<a href="{escape(url)}"{current}>'
+            f'<span>{page["number"]:02}</span>{escape(page["title"])}</a>'
+        )
+    return "\n".join(lines)
 
 
 def contents(pages):
@@ -71,7 +87,11 @@ def contents(pages):
             part = page["part"]
             lines.append(f'<h2>{escape(part)}</h2><div class="grid">')
         n = page["number"]
-        lines.append(f'<a id="ch{n}" href="{escape(url)}"><b>{n:02}</b>　{escape(page["title"])}</a>')
+        lines.append(
+            f'<a id="ch{n}" href="{escape(url)}"><b>{n:02}</b>'
+            f'<span><strong>{escape(page["title"])}</strong>'
+            f'{escape(page["summary"])}</span></a>'
+        )
     return "\n".join(lines + ["</div></div>"])
 
 
@@ -91,17 +111,18 @@ def render(path, course, pages):
     layout = Template((ROOT / "templates/layout.html").read_text(encoding="utf-8"))
     if path in pages:
         title = heading(pages[path])
-        part = pages[path]["part"]
+        breadcrumb = f'<div class="crumb"><a href="/">教材トップ</a> ／ {escape(pages[path]["part"])}</div>'
         description = ""
         content = (ROOT / path[1:]).read_text(encoding="utf-8")
         pager = navigation(pages, path)
     else:
-        title, part = course["title"], "LINUX × IaC"
+        title, breadcrumb = course["title"], ""
         description = f'<p>{escape(course["description"])}</p>'
         content = (ROOT / "index.html").read_text(encoding="utf-8") + contents(pages)
         pager = ""
     return layout.substitute(
-        title=escape(title), part=escape(part), description=description,
+        title=escape(title), breadcrumb=breadcrumb, description=description,
+        sidebar=sidebar(pages, path),
         count=len(pages), content=content, pager=pager,
     ).encode()
 
