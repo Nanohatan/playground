@@ -142,3 +142,24 @@ dialog::backdrop{background:#17294060}
 #cliInfo dd{margin:0;font-weight:600}
 #cliStatus,#projectStatus{display:block;margin-top:10px}
 @media(max-width:760px){#cliButton{font-size:0;padding:6px}#cliButton:after{content:'CLI';font-size:13px}}
+.writerBar{margin-bottom:12px}
+.writerBar strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#writingDesk{display:flex;height:calc(100dvh - 158px);min-height:430px}
+#writingDesk .box{display:flex;flex-direction:column;overflow:hidden}
+.paper{flex:0 1 var(--paper,62%)}
+.paper:only-child,#writingDesk:has(#consult[hidden]) .paper{flex-grow:1}
+#writingDesk .row{flex-wrap:wrap;gap:8px}
+#wordCount{font-size:14px}
+#saveState{flex:1}
+#prose{flex:1;resize:none;border:0;padding:clamp(16px,2vw,36px);font-size:17px;line-height:2;outline-offset:-3px}
+#splitter{width:14px;flex:none;cursor:col-resize;touch-action:none;display:grid;place-items:center}
+#splitter:before{content:'';height:40px;width:4px;background:var(--line);border-radius:3px}
+#splitter:hover:before{background:var(--blue)}
+#consult{flex:1 1 0;min-width:min(280px,40%)}
+#consult .pad{border-top:1px solid var(--line)}
+#messages{overflow:auto;flex:1;padding:16px;font-size:15px}
+#messages p{white-space:pre-wrap;margin:5px 0 18px}
+#messages b{font-size:13px;color:var(--blue)}
+#question{margin:8px 0;max-height:22vh}
+#newDraft input{width:100%}
+@media(max-width:960px){#writingDesk{display:grid;height:auto;gap:14px;grid-template-columns:minmax(0,1fr)}#splitter{display:none}#writingDesk .box{height:65dvh;min-height:400px}}

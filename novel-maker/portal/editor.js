@@ -71,7 +71,7 @@ function suggest(mode){
  });
 }
 $('alternatives').onclick=()=>suggest('next');$('sequence').onclick=()=>suggest('sequence');
-window.onbeforeunload=e=>{if(dirty||styleDirty){e.preventDefault();e.returnValue=''}};
+window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty){e.preventDefault();e.returnValue=''}};
 $('request').oninput=reset;$('cancel').onclick=()=>{reset();$('status').textContent='破棄しました。'};
 $('file').onchange=async()=>{
  const file=$('file').files[0];if(!file)return;

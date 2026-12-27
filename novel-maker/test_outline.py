@@ -95,7 +95,7 @@ class OutlineTest(unittest.TestCase):
             for word in items+['三人称']:
                 self.assertIn(word,prompt)
             self.assertNotIn('澪が鍵を返す',prompt)
-            self.assertEqual((self.root/'manuscript/rewrite'/draft['id']).read_text().strip(),draft['body'])
+            self.assertEqual((self.root/'manuscript/rewrite'/draft['id']).read_text(),draft['body'])
             self.assertEqual(self.request('load')['revision'],0)
             with self.assertRaises(ValueError):
                 self.request('write',items=['項目']*6)

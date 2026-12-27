@@ -37,7 +37,7 @@ const person=n=>facts(n)[0]?.kind==='人物';
 const route=(n,t='summary')=>path(person(n)?'character':'entry',n,t);
 const attr=(n,...keys)=>keys.map(k=>facts(n).find(r=>r.predicate===k)?.value).find(Boolean)||'未登録';
 const legacy=r=>r.status?.startsWith('旧稿・');
-const draftTitle=d=>d.episode?'第'+d.episode+'話　'+d.id:'シーン '+d.scene;
+const draftTitle=d=>d.episode?('第'+d.episode+'話　'+(d.body.match(/^#+[ \t]+(.+)/)?.[1].replace(/^第\d+話\s*/,'')||d.id)):'シーン '+d.scene;
 const updated=n=>model.logs.find(l=>l.after.subject===n)?.date;
 const showTime=r=>r.episode||('シーン '+r.scene);
 function indexData(){
@@ -202,6 +202,8 @@ function detail(n,tab){
 }
 function draftPage(id){
  const d=model.drafts.find(x=>x.id===id);
+ if(online&&d?.episode)return '';
+ if(online&&!d)return title('原稿','<button id="startDraft">＋ 新しい原稿</button>')+box('原稿一覧',draftLinks());
  return title('原稿','<span class="pill">閲覧のみ</span>')+
  (d?grid('<section class="box"><h2>'+esc(draftTitle(d))+'</h2><div class="reader '+($('serif').checked?'serif':'')+'">'+esc(d.body)+'</div></section>',box('原稿一覧',draftLinks())):box('原稿一覧',draftLinks()));
 }
@@ -278,6 +280,7 @@ function render(){
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
+ bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
  if($('mode'))$('mode').onclick=()=>{cardMode=!cardMode;render()};
  bindGraph();
  if($('focus'))$('focus').onchange=()=>location.hash=path('graph',$('focus').value);
@@ -356,7 +359,7 @@ async function manageBackup(action){
  if(fresh&&!title){status.textContent='新しい作品名を入力してください。';$('freshTitle').focus();return}
  const replace=fresh||action==='reset'||action==='restore';
  if(replace){
-  if(dirty||styleDirty||proposal){status.textContent='未保存のプロット、文体、設定案を先に確認してください。';return}
+  if(pendingDraft()||dirty||styleDirty||proposal){status.textContent='未保存の原稿、プロット、文体、設定案を先に確認してください。';return}
   const message=fresh?'「'+model.title+'」から空の新作「'+title+'」に切り替えます。設定・原稿・プロット・文体は引き継ぎません。':action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
    snapshotLabel(list.value)+' のDBに戻します。DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
   if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
@@ -418,7 +421,7 @@ async function changeProject(action,item){
  const status=$('projectStatus');
  if(switching)return;
  if(!item.title){status.textContent='作品名を入力してください。';return}
- if(dirty||styleDirty||proposal){status.textContent='未保存のプロット、文体、設定案を確認してください。';return}
+ if(pendingDraft()||dirty||styleDirty||proposal){status.textContent='未保存の原稿、プロット、文体、設定案を確認してください。';return}
  const verb=action==='create'?'を新規作成します':'に切り替えます';
  if(!confirm('「'+item.title+'」'+verb+'。未保存の入力や試作は失われます。続けますか？'))return;
  switching=true;status.textContent='作品を開いています…';

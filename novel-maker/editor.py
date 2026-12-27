@@ -117,6 +117,9 @@ def propose(db, instruction):
 
 
 def action(root, db, route, payload):
+    if route.startswith("/draft/"):
+        import manuscripts
+        return manuscripts.handle(root, db, route, payload, ask)
     if route.startswith("/projects/"):
         import backups
         return backups.projects(root, db, route.split("/")[-1], payload)

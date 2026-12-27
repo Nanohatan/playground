@@ -17,7 +17,7 @@ function load(html,model) {
   for(const m of html.matchAll(/ id="([\w-]+)"/g))elements[m[1]]=new Element();
   elements.payload.textContent=JSON.stringify(model);
   const document={getElementById:id=>elements[id],documentElement:{dataset:{}},addEventListener(){},querySelectorAll:()=>[],createElement:()=>new Element()};
-  const win={document,scrollTo(){},location:{pathname:'/',protocol:'http:',hash:''},matchMedia:()=>({matches:false}),
+  const win={document,clearTimeout,setTimeout,scrollTo(){},location:{pathname:'/',protocol:'http:',hash:''},matchMedia:()=>({matches:false}),
     fetch:async()=>({ok:true,json:async()=>({events:[],goal:'',revision:0})})};
   win.window=win;
   vm.runInNewContext(html.split('<script>')[1].split('</script>')[0],win);
@@ -27,6 +27,7 @@ function load(html,model) {
 const html=fs.readFileSync(base+'wiki.html','utf8')
  .replace('__FORMS__',fs.readFileSync(base+'edit.html','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
+ .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__APP__',fs.readFileSync(base+'portal/app.js','utf8'));
 const data={entities:[{id:1,name:'澪'},{id:2,name:'港'},{id:3,name:'律'}],relation_types:[{id:1,name:'所属',category:'所属'},{id:2,name:'兄',category:'家族'}],
  relationships:[{source_id:1,target_id:2,type_id:1,subject:'澪',target:'港',predicate:'所属',category:'所属'},
@@ -43,7 +44,7 @@ test('共通メニューと詳細タブ、検索時の画面維持',()=>{
  assert.match(visit('#/people'),/<table>/);
  assert.match(visit('#/world'),/灯台/);
  assert.match(visit('#/graph'),/<svg/);
- assert.match(visit('#/draft/a'),/遠い海/);
+ visit('#/draft/a');assert.equal(e.prose.value,'遠い海');
  for(const tab of ['summary','relations','events','sources','history','voice'])assert.match(visit('#/character/澪/'+tab),/設定編集/);
  const old=e.view.innerHTML;
  assert.match(old,/僕/);
@@ -118,4 +119,27 @@ test('あらすじの編集後は冒頭だけで文体を比較できる',async(
   assert.ok(!JSON.stringify(sent.at(-1)).includes('帰還'));
  }
  assert.equal(e.trialResults.children.length,2);
+});
+test('保存中の追加入力を再保存し、チャットの回答で本文を変えない',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ visit('#/draft/a');
+ const sent=[];
+ let finish;
+ win.fetch=async(url,{body})=>{
+  const item=JSON.parse(body);sent.push(item);
+  if(sent.length===1)await new Promise(resolve=>finish=resolve);
+  return {ok:true,json:async()=>url.endsWith('chat')?{reply:'相談への回答'}:{...item,episode:1,version:'v'+sent.length}};
+ };
+ e.prose.value='一行目';e.prose.oninput();
+ const saving=e.saveText.onclick();
+ e.prose.value='二行目';e.prose.oninput();
+ finish();await saving;
+ await new Promise(resolve=>setTimeout(resolve,650));
+ assert.equal(sent[1].body,'二行目');
+ assert.equal(sent[1].version,'v1');
+ assert.equal(e.saveState.textContent,'保存済み');
+ e.question.value='相談したい';e.question.oninput();await e.sendQuestion.onclick();
+ assert.equal(sent[2].body,'二行目');
+ assert.equal(e.prose.value,'二行目');
+ assert.equal(e.messages.children.at(-1).textContent,'相談への回答');
 });

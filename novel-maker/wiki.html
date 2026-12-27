@@ -22,6 +22,26 @@
 <nav id="navigation" aria-label="作品メニュー"></nav>
 <main>
 <div id="view"></div>
+<section id="writer" hidden>
+<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
+<div id="writingDesk">
+<section class="box paper">
+<div class="row"><span id="wordCount"></span><small id="saveState" role="status"></small><button id="saveText">保存</button><button class="secondary" id="saveCopy">別稿に保存</button></div>
+<textarea id="prose" maxlength="200000" aria-label="原稿本文" placeholder="本文を書き始めてください"></textarea>
+</section>
+<div id="splitter" role="separator" tabindex="0" aria-label="執筆欄の幅" aria-orientation="vertical" aria-valuemin="35" aria-valuemax="75" aria-valuenow="62"></div>
+<section id="consult" class="box">
+<div class="row"><h2>執筆相談</h2><button class="ghost" id="clearChat">履歴を消去</button></div>
+<div id="messages" role="log" aria-label="相談履歴"></div>
+<div class="pad"><small>送信時の本文と直近6往復を Codex に送ります。会話は再読み込みで消えます。</small>
+<textarea id="question" rows="3" maxlength="4000" aria-label="相談内容" placeholder="この場面の緊張感を高めるには？"></textarea>
+<div class="row"><small id="chatState" role="status"></small><button id="sendQuestion">送信</button></div></div>
+</section></div></section>
+<dialog id="newDraft"><h2>新しい原稿</h2>
+<label>話数<input id="draftNumber" type="number" min="1" max="9999"></label>
+<label>題名（任意）<input id="draftName" maxlength="150"></label>
+<div class="bar"><button id="createDraft">作成</button><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
+<output id="draftError"></output></dialog>
 <div id="forms">__FORMS__</div>
 <output id="status" aria-live="polite"></output>
 </main>
@@ -67,6 +87,7 @@ const $=id=>document.getElementById(id);
 let model=JSON.parse($('payload').textContent);
 let styleDirty=false;
 __EDITOR__
+__WRITER__
 __APP__
 </script>
 </body></html>

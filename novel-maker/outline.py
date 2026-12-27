@@ -192,4 +192,5 @@ def write_choice(root, db, payload, ask, episode, goal):
         path = save_draft(directory, episode, text)
     except SystemExit as exc:
         raise ValueError(str(exc)) from exc
-    return {"id": path.name, "episode": episode, "body": text}
+    from manuscripts import document
+    return document(path)

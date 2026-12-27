@@ -1,8 +1,7 @@
 """Build a standalone local wiki or serve its live view inside the Dev Container."""
 import argparse
 import subprocess
-import re
-from datetime import datetime, timezone
+import manuscripts as drafts_api
 from urllib.parse import urlsplit
 
 import editor
@@ -25,11 +24,8 @@ def manuscripts(db, directory):
     drafts = []
     if directory:
         for path in (directory / "manuscript/rewrite").glob("episode-*.md"):
-            match = re.fullmatch(r"episode-(\d+)(?:-.*)?\.md", path.name)
-            if match and path.is_file() and not path.is_symlink():
-                stamp = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
-                drafts.append(dict(id=path.name, episode=int(match[1]),
-                                   date=stamp.isoformat(), body=path.read_text()))
+            if drafts_api.NAME.fullmatch(path.name) and path.is_file() and not path.is_symlink():
+                drafts.append(drafts_api.document(path))
         drafts.sort(key=lambda d: d["date"], reverse=True)
     scenes = [dict(id=f"scene-{r['id']}", scene=r["id"], body=r["body"])
               for r in db.execute("SELECT id,body FROM scenes WHERE id>0 ORDER BY id")]
@@ -55,7 +51,7 @@ def render(db, directory=None):
                    drafts=manuscripts(db, directory))
     template = (root / "wiki.html").read_text()
     for key, path in (("FORMS", "edit.html"), ("CSS", "portal/layout.css"),
-                      ("EDITOR", "portal/editor.js"), ("APP", "portal/app.js")):
+                      ("EDITOR", "portal/editor.js"), ("WRITER", "portal/writer.js"), ("APP", "portal/app.js")):
         template = template.replace("__"+key+"__", (root / path).read_text())
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 
@@ -90,10 +86,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 512000:
+            if not 0 < size <= (2000000 if self.path.startswith("/draft/") else 512000):
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
-            lock = nullcontext() if self.path.startswith("/cli/") else write_lock
+            lock = nullcontext() if self.path.startswith("/cli/") or self.path == "/draft/chat" else write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
                 if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):
