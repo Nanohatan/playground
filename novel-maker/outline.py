@@ -56,6 +56,8 @@ def handle(root, db, route, payload, ask):
     if not isinstance(goal, str) or len(goal) > 2000:
         raise ValueError("狙いは2000文字以内で指定してください。")
     events = validate(payload.get("events"))
+    if route == "/outline/write":
+        return write_choice(root, db, payload, ask, episode, goal)
     if route == "/outline/preview":
         return preview(root, db, payload, ask, episode, goal, events)
     if route == "/outline/save":
@@ -111,10 +113,10 @@ def preview(root, db, payload, ask, episode, goal, events):
             raise ValueError("この話の目的、展開、作品のあらすじのいずれかを入力してください。")
         inputs["採用済みの展開"] = events
         task = (
-            "この話の冒頭から結末までを、時系列順の箇条書きで提案する。"
+            "この話の冒頭から結末までを、展開や見せ方の異なる独立した3案として提案する。各案は時系列順に1〜5項目。"
             "採用済みの展開があれば順序と内容を守る。なければ目的と設定から展開を考案する。"
             "最初の項目は試し書きできる具体的な冒頭の一場面とし、各項目に人物の行動と変化を簡潔に書く。"
-            "本文や解説は書かず、記号なしの文字列3〜7件のJSON配列だけを返す。各項目150字以内。"
+            '本文や解説は書かず、3案をそれぞれ文字列の配列にして、二重配列だけを返す。例 [["冒頭A","結末A"],["冒頭B","結末B"],["冒頭C","結末C"]]。番号は不要。各項目150字以内。'
         )
     else:
         opening = payload.get("opening", "")
@@ -146,8 +148,48 @@ def preview(root, db, payload, ask, episode, goal, events):
         if not answer:
             raise ValueError("本文が空です。もう一度試してください。")
         return {"text": answer}
-    items = json.loads(answer.removeprefix("```json").removesuffix("```").strip())
-    if not isinstance(items, list) or not 3 <= len(items) <= 7 or any(
+    options = json.loads(answer.removeprefix("```json").removesuffix("```").strip())
+    if not isinstance(options, list) or len(options) != 3:
+        raise ValueError("3案を取得できませんでした。再生成してください。")
+    choices = [clean_choice(items) for items in options]
+    if len({tuple(x) for x in choices}) != 3:
+        raise ValueError("重複した案があります。再生成してください。")
+    return {"choices": choices}
+
+
+def clean_choice(items):
+    if not isinstance(items, list) or not 1 <= len(items) <= 5 or any(
             not isinstance(x, str) or not 1 <= len(x.strip()) <= 500 for x in items):
-        raise ValueError("あらすじの形式が不正です。再生成してください。")
-    return {"items": [" ".join(x.strip().splitlines()) for x in items]}
+        raise ValueError("あらすじは1〜5項目、各500文字以内で指定してください。")
+    return [" ".join(x.strip().splitlines()) for x in items]
+
+
+def write_choice(root, db, payload, ask, episode, goal):
+    from rewrite import fetch_context, save_draft
+
+    items = clean_choice(payload.get("items"))
+    style = payload.get("style", "")
+    if not isinstance(style, str) or len(style) > 1000:
+        raise ValueError("文体の指定は1000文字以内にしてください。")
+    directory = project.files(root, db)
+    synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
+    context = asyncio.run(asyncio.wait_for(fetch_context(root, episode), 30))
+    inputs = {"話数": episode, "目的": goal, "採用したあらすじ": items, "今回の文体指定": style,
+              "作品概要": synopsis[0] if synopsis else "", "設定": context["facts"],
+              "関係": context.get("relationships", [])}
+    for name in ("settings.txt", "rewrite.md", "style.md"):
+        path = directory / "source" / name
+        if path.is_file():
+            inputs[name] = path.read_text()
+    text = ask(
+        f"第{episode}話の小説本文を日本語で最後まで執筆する。採用したあらすじの全項目を順番通りに描く。"
+        "確定設定を守り、文体は今回の指定を優先する。style.mdは表現だけの参考にする。"
+        "ツールを使わず、Markdownの見出しで始まる小説本文のみを返す。解説やコード枠は不要。\n"
+        + json.dumps(inputs, ensure_ascii=False)).strip()
+    if project.files(root) != directory:
+        raise ValueError("作品が切り替わったため保存しませんでした。")
+    try:
+        path = save_draft(directory, episode, text)
+    except SystemExit as exc:
+        raise ValueError(str(exc)) from exc
+    return {"id": path.name, "episode": episode, "body": text}

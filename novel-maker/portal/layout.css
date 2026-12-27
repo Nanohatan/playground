@@ -129,3 +129,7 @@ dialog::backdrop{background:#17294060}
 #trialStatus{display:block;margin-block:8px}
 #trialResults p{white-space:pre-wrap;line-height:1.9;max-width:46em}
 #trialResults small{white-space:pre-wrap;overflow-wrap:anywhere}
+#trialChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+#trialChoices article{display:flex;flex-direction:column;align-items:start;gap:8px}
+#trialChoices ol{padding-left:1.6em;flex:1;margin:0}
+#trialChoices article[data-selected="true"]{outline:2px solid var(--blue);background:var(--soft)}

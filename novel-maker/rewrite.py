@@ -101,11 +101,15 @@ def rewrite(root, model, episode, use_outline=False):
                 "codex login status と指定モデルを確認してください。"
             )
         draft = result.read_text().strip()
-    if not draft.startswith("#") or "\n" not in draft:
+    return save_draft(directory, episode, draft)
+
+
+def save_draft(directory, episode, draft):
+    if not draft.startswith("#") or not draft.partition("\n")[2].strip():
         raise SystemExit(f"原稿を保存できませんでした。{draft[:160]}")
     folder = directory / "manuscript/rewrite"
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S%fZ")
     path = folder / f"episode-{episode:03}-{stamp}.md"
     with path.open("x", encoding="utf-8") as out:
         out.write(draft + "\n")

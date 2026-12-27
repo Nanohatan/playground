@@ -63,10 +63,10 @@ class OutlineTest(unittest.TestCase):
         (source/"style.md").write_text("短文主体")
         (source/"old.txt").write_text("旧稿の本文")
         context = {"facts":["人物設定"], "relationships":["師弟"], "last":"原稿の末尾"}
-        items = ["鍵を返す","駅へ向かう","友人に会う"]
+        items = [["鍵を返す","駅へ向かう","友人に会う"],["帰宅する"],["鍵を手渡す","別れる"]]
         with patch("rewrite.fetch_context",return_value=context) as fetch, patch(
                 "editor.ask",side_effect=[json.dumps(items),"扉が鳴った。"]) as ask:
-            self.assertEqual(self.request("preview",mode="summary",events=[])["items"],items)
+            self.assertEqual(self.request("preview",mode="summary",events=[])["choices"],items)
             fetch.assert_called_once_with(self.root,1)
             first = ask.call_args.args[0]
             self.assertIn("再会",first)
@@ -85,3 +85,17 @@ class OutlineTest(unittest.TestCase):
         for args in [dict(mode="opening",opening=" "),dict(mode="summary",goal="",events=[])]:
             with self.assertRaises(ValueError):
                 self.request("preview",**args)
+
+    def test_write_choice(self):
+        items = ['出会う','別れる']
+        with patch('rewrite.fetch_context',return_value={'facts':[]}), patch(
+                'editor.ask',return_value='# 第1話\n二人は出会った。') as ask:
+            draft = self.request('write',items=items,style='三人称')
+            prompt = ask.call_args.args[0]
+            for word in items+['三人称']:
+                self.assertIn(word,prompt)
+            self.assertNotIn('澪が鍵を返す',prompt)
+            self.assertEqual((self.root/'manuscript/rewrite'/draft['id']).read_text().strip(),draft['body'])
+            self.assertEqual(self.request('load')['revision'],0)
+            with self.assertRaises(ValueError):
+                self.request('write',items=['項目']*6)

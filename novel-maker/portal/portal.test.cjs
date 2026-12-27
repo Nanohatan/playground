@@ -104,10 +104,12 @@ test('あらすじの編集後は冒頭だけで文体を比較できる',async(
  const sent=[];
  win.fetch=async(url,{body})=>{
   sent.push(JSON.parse(body));
-  return {ok:true,json:async()=>({items:['出発','到着','帰還'],text:'朝だった。'})};
+  return {ok:true,json:async()=>({choices:[['朝'],['出発','到着','帰還'],['夜']],text:'朝だった。'})};
  };
  e.trialSummary.onclick();await tick();
- assert.equal(e.trialLines.value,'・出発\n・到着\n・帰還');
+ assert.equal(e.trialChoices.children.length,3);
+ e.trialChoices.children[1].children[2].onclick();
+ assert.equal(e.trialLines.value,'1. 出発\n2. 到着\n3. 帰還');
  e.trialLines.value='・夜明け\n・帰還';
  for(const style of ['一人称','三人称']){
   e.trialStyle.value=style;e.trialOpening.onclick();await tick();
