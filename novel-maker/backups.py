@@ -25,6 +25,10 @@ def snapshot(data, reason):
     folder = data / "backups"
     folder.mkdir(exist_ok=True)
     name = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S%f-") + reason + ".sqlite"
+    return copy_database(data, folder, name)
+
+
+def copy_database(data, folder, name):
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
         path = Path(tmp.name)
     try:
@@ -97,6 +101,7 @@ def action(root, db, operation, payload):
             if not isinstance(title, str) or not 1 <= len(title.strip()) <= 150:
                 raise ValueError("新しい作品名を1〜150文字で入力してください。")
             saved = snapshot(data, operation)
+            archive(data, db)
             with closing(sqlite3.connect(":memory:")) as empty:
                 empty.executescript((BASE / "schema.sql").read_text())
                 replace(db, empty, TABLES)
@@ -121,6 +126,8 @@ def action(root, db, operation, payload):
             elif source.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                 raise ValueError("バックアップが破損しています。")
             saved = snapshot(data, operation)
+            if operation == "restore" and project.identifier(source) != project.identifier(db):
+                archive(data, db)
             replace(db, source, SETTINGS if operation == "reset" else TABLES)
             if operation == "restore":
                 key = project.identifier(source)
@@ -128,3 +135,60 @@ def action(root, db, operation, payload):
                 if key:
                     db.execute("INSERT INTO active_project VALUES(1,?)", (key,))
         return {"saved": saved}
+
+
+def catalog(data, db):
+    def entry(conn, path):
+        row = conn.execute("SELECT title FROM work LIMIT 1").fetchone()
+        return dict(id=project.identifier(conn) or "original",
+                    title=row[0] if row else "無題の作品", path=path)
+
+    active = entry(db, None)
+    result = {active["id"]: active}
+    paths = list((data / "projects").glob("*/current.sqlite"))
+    paths.extend(data/"backups"/name for name in listing(data/"backups"))
+    for path in paths:
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as conn:
+                item = entry(conn, path)
+                if path.name == "current.sqlite" and item["id"] != path.parent.name:
+                    continue
+                result.setdefault(item["id"], item)
+        except (sqlite3.Error, ValueError):
+            if path.name == "current.sqlite":
+                raise ValueError("作品データを読み取れません。バックアップを確認してください。")
+    return result
+
+
+def projects(root, db, operation, payload):
+    data = root / "data"
+    if operation == "list":
+        return {"projects": [dict(id=x["id"],title=x["title"]) for x in catalog(data,db).values()]}
+    if operation == "create":
+        return action(root, db, "fresh", dict(title=payload.get("title"), confirm="fresh"))
+    if operation != "switch":
+        raise ValueError("作品の操作が不正です。")
+    db.execute("PRAGMA foreign_keys=ON")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        key = payload.get("id")
+        item = catalog(data,db).get(key) if isinstance(key,str) else None
+        if not item or not item["path"]:
+            raise ValueError("切り替え先の作品を確認してください。")
+        with closing(sqlite3.connect(item["path"].resolve().as_uri()+"?mode=ro",uri=True)) as source:
+            if source.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("作品の整合性を確認できませんでした。")
+            archive(data, db)
+            replace(db, source, TABLES)
+            db.execute("DELETE FROM active_project")
+            if key != "original":
+                db.execute("INSERT INTO active_project VALUES(1,?)",(key,))
+        return {"ok":True}
+
+
+def archive(data, db):
+    folder = data / "projects" / (project.identifier(db) or "original")
+    folder.mkdir(parents=True,exist_ok=True)
+    copy_database(data, folder, "current.sqlite")

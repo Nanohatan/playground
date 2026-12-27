@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 import editor
+import cli_status
+import threading
+from contextlib import nullcontext
 import project
 import relations
 import json
@@ -15,6 +18,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent
 data = root / "data"
+write_lock = threading.Lock()
 
 
 def manuscripts(db, directory):
@@ -44,7 +48,7 @@ def render(db, directory=None):
     plans = {str(r["episode"]): json.loads(r["plan"]) for r in db.execute("SELECT * FROM outlines")}
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     notes = directory / "source/style.md" if directory else None
-    payload = dict(projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+    payload = dict(cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
@@ -89,7 +93,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 512000:
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
-            with sqlite3.connect(data / "story.sqlite") as db:
+            lock = nullcontext() if self.path.startswith("/cli/") else write_lock
+            with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
                 if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):
                     raise ValueError("作品が切り替わりました。ページを再読み込みしてください。")

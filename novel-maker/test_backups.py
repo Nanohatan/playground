@@ -107,3 +107,22 @@ class BackupTest(unittest.TestCase):
         self.request('restore',name=current)
         self.assertEqual(project.files(self.root),folder)
         self.assertEqual(self.value(),'旅人')
+
+    def test_project_switch(self):
+        def call(op, **args):
+            return editor.action(self.root,self.db,"/projects/"+op,args)
+        call("create",title="新作")
+        key = call("list")["projects"][0]["id"]
+        self.assertEqual(len(call("list")["projects"]),2)
+        with self.db:
+            self.db.execute("INSERT INTO project_info VALUES(1,'新作の概要')")
+        call("switch",id="original")
+        self.assertEqual(self.value(),"私")
+        with self.db:
+            self.db.execute("UPDATE facts SET value='自分'")
+        call("switch",id=key)
+        self.assertEqual(self.db.execute("SELECT synopsis FROM project_info").fetchone()[0],"新作の概要")
+        call("switch",id="original")
+        self.assertEqual(self.value(),"自分")
+        with self.assertRaises(ValueError):
+            call("switch",id="../bad")

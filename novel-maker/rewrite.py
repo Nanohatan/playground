@@ -1,6 +1,7 @@
 """Run one Codex rewrite in the Dev Container without changing previous drafts."""
 import argparse
 import project
+import cli_status
 import asyncio
 import json
 import sys
@@ -118,7 +119,7 @@ def save_draft(directory, episode, draft):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default="gpt-6-luna")
+    parser.add_argument("--model", default=cli_status.MODEL)
     parser.add_argument("--episode", type=int, default=1)
     parser.add_argument("--outline", action="store_true", help="指定話の保存済みアウトラインを使う")
     args = parser.parse_args()

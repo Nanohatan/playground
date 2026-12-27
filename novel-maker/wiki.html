@@ -16,6 +16,7 @@
 <input id="query" placeholder="作品内を検索" aria-label="作品内を検索" autocomplete="off" role="combobox" aria-controls="results" aria-expanded="false" aria-autocomplete="list">
 <kbd>/</kbd><div id="results" role="listbox" hidden></div>
 </div>
+<button id="cliButton" class="secondary" aria-haspopup="dialog" hidden></button>
 <button id="preferences" aria-label="設定" aria-haspopup="dialog"></button>
 </header>
 <nav id="navigation" aria-label="作品メニュー"></nav>
@@ -24,6 +25,21 @@
 <div id="forms">__FORMS__</div>
 <output id="status" aria-live="polite"></output>
 </main>
+<dialog id="projects">
+<h2>作品を切り替える</h2>
+<p>保存済みの内容は作品ごとに保持します。切り替えは他のタブや執筆CLIにも反映されます。</p>
+<div id="projectList"></div>
+<label>新しい作品名<input id="newTitle" maxlength="150" placeholder="作品名を入力"></label>
+<div class="bar"><button id="createProject">新規作成</button><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
+<output id="projectStatus" role="status"></output>
+</dialog>
+<dialog id="cliDialog">
+<h2>Codex CLI の接続状況</h2>
+<dl id="cliInfo"></dl>
+<p>ログイン状態はコンテナ内で確認します。通信テストは作品データを送らず、短い確認文でモデルを1回呼び出します。利用枠を消費します。</p>
+<div class="bar"><button id="cliRefresh" class="secondary">再確認</button><button id="cliTest">通信テスト</button><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
+<output id="cliStatus" role="status"></output>
+</dialog>
 <dialog id="settings">
 <h2>設定</h2>
 <label>配色<select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option><option value="system">端末に合わせる</option></select></label>

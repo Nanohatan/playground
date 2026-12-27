@@ -341,10 +341,11 @@ function snapshotLabel(file){
  const stamp=day.slice(0,4)+'-'+day.slice(4,6)+'-'+day.slice(6)+'T'+time.slice(0,2)+':'+time.slice(2,4)+':'+time.slice(4,6)+'Z';
  return new Date(stamp).toLocaleString('ja-JP')+' ・ '+({'fresh.sqlite':'完全リセット前','reset.sqlite':'リセット前','restore.sqlite':'復元前','manual.sqlite':'手動'})[reason];
 }
-async function backupRequest(action,body={}){
- const response=await fetch('/backup/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
+const backupRequest=(action,body)=>portalRequest('/backup/'+action,body);
+async function portalRequest(url,body={}){
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
  const result=await response.json();
- if(!response.ok)throw Error(result.error||'バックアップ機能を利用するにはサーバーを再起動してください。');
+ if(!response.ok)throw Error(result.error||'サーバーを再起動して確認してください。');
  return result;
 }
 let backupBusy=false;
@@ -384,3 +385,67 @@ $('resetDb').onclick=()=>manageBackup('reset');
 $('restoreDb').onclick=()=>manageBackup('restore');
 
 $('freshDb').onclick=()=>manageBackup('fresh');
+
+if(online){
+ $('brand').innerHTML+=' ▾';
+ $('brand').setAttribute('aria-haspopup','dialog');
+ $('brand').onclick=async e=>{
+  e.preventDefault();
+  $('projects').showModal();
+  const list=$('projectList'),status=$('projectStatus');
+  list.replaceChildren();status.textContent='読み込み中…';
+  try{
+   const data=await portalRequest('/projects/list');
+   for(const item of data.projects){
+    const current=item.id===(model.projectId||'original');
+    const row=show(list,'div','');
+    show(row,'b',item.title);
+    if(current)show(row,'small','使用中');
+    else control(row,'開く',()=>changeProject('switch',item));
+   }
+   status.textContent='';
+  }catch(err){status.textContent=err.message}
+ };
+ $('createProject').onclick=()=>changeProject('create',{title:$('newTitle').value.trim()});
+ $('cliButton').hidden=false;
+ $('cliButton').textContent='CLI · '+model.cliModel;
+ $('cliButton').onclick=()=>{$('cliDialog').showModal();checkCli(false)};
+ $('cliRefresh').onclick=()=>checkCli(false);
+ $('cliTest').onclick=()=>checkCli(true);
+}
+let switching=false;
+async function changeProject(action,item){
+ const status=$('projectStatus');
+ if(switching)return;
+ if(!item.title){status.textContent='作品名を入力してください。';return}
+ if(dirty||styleDirty||proposal){status.textContent='未保存のプロット、文体、設定案を確認してください。';return}
+ const verb=action==='create'?'を新規作成します':'に切り替えます';
+ if(!confirm('「'+item.title+'」'+verb+'。未保存の入力や試作は失われます。続けますか？'))return;
+ switching=true;status.textContent='作品を開いています…';
+ try{
+  await portalRequest('/projects/'+action,item);
+  history.replaceState(null,'','/#/home');location.reload();
+ }catch(err){status.textContent=err.message;switching=false}
+}
+async function checkCli(test){
+ const status=$('cliStatus'),info=$('cliInfo');
+ if($('cliRefresh').disabled)return;
+ $('cliRefresh').disabled=$('cliTest').disabled=true;
+ status.textContent=test?'モデルの応答を待っています…':'CLI と物語DBを確認中…';
+ try{
+  if(test){
+   const data=await portalRequest('/cli/test');
+   $('modelReply').textContent=data.result+' ・ '+new Date().toLocaleTimeString('ja-JP');
+  }else{
+   const data=await portalRequest('/cli/status');
+   info.replaceChildren();
+   for(const [key,value] of [['指定モデル',data.model],['CLI バージョン',data.version],['認証',data.auth],['物語DB（MCP）',data.mcp],['モデル応答','未確認']]){
+    show(info,'dt',key);
+    const field=show(info,'dd',value);
+    if(key==='モデル応答')field.id='modelReply';
+   }
+  }
+  status.textContent='確認時刻 '+new Date().toLocaleTimeString('ja-JP');
+ }catch(err){status.textContent=err.message}
+ finally{$('cliRefresh').disabled=false;$('cliTest').disabled=!$('modelReply')}
+}

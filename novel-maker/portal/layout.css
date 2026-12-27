@@ -133,3 +133,12 @@ dialog::backdrop{background:#17294060}
 #trialChoices article{display:flex;flex-direction:column;align-items:start;gap:8px}
 #trialChoices ol{padding-left:1.6em;flex:1;margin:0}
 #trialChoices article[data-selected="true"]{outline:2px solid var(--blue);background:var(--soft)}
+#projectList>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+#projectList :is(button,small){flex:none}
+#newTitle{width:100%;margin:6px 0}
+#cliButton{white-space:nowrap;font-size:13px}
+#cliInfo{display:grid;grid-template-columns:auto 1fr;gap:12px}
+#cliInfo dt{color:var(--sub)}
+#cliInfo dd{margin:0;font-weight:600}
+#cliStatus,#projectStatus{display:block;margin-top:10px}
+@media(max-width:760px){#cliButton{font-size:0;padding:6px}#cliButton:after{content:'CLI';font-size:13px}}

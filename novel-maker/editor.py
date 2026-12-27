@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import project
+import cli_status
 import json
 import os
 import subprocess
@@ -87,7 +88,7 @@ def ask(prompt):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "answer"
         cmd = ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only",
-               "-c", "mcp_servers.story.enabled=false", "--json", "-m", "gpt-6-luna",
+               "-c", "mcp_servers.story.enabled=false", "--json", "-m", cli_status.MODEL,
                "-o", str(path), "-"]
         result = subprocess.run(cmd, cwd=tmp, input=prompt, text=True, timeout=180,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -116,6 +117,13 @@ def propose(db, instruction):
 
 
 def action(root, db, route, payload):
+    if route.startswith("/projects/"):
+        import backups
+        return backups.projects(root, db, route.split("/")[-1], payload)
+    if route == "/cli/status":
+        return cli_status.check(root)
+    if route == "/cli/test":
+        return cli_status.probe(ask)
     if route.startswith("/backup/"):
         import backups
         return backups.action(root, db, route[len("/backup/"):], payload)
