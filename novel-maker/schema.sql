@@ -92,3 +92,7 @@ COMMIT;
 -- No row means the original project, including its existing file locations.
 CREATE TABLE IF NOT EXISTS active_project(
     id INTEGER PRIMARY KEY CHECK(id=1), folder TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS portraits(
+    entity_id INTEGER PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
+    jpeg BLOB NOT NULL, digest TEXT NOT NULL);

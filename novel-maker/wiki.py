@@ -1,5 +1,6 @@
 """Build a standalone local wiki or serve its live view inside the Dev Container."""
 import argparse
+import base64
 import subprocess
 import manuscripts as drafts_api
 from urllib.parse import urlsplit
@@ -41,10 +42,19 @@ def render(db, directory=None):
     logs = [dict(date=r["edited_at"].replace(" ", "T")+"Z",
                  before=json.loads(r["previous"] or "null"), after=json.loads(r["updated"]))
             for r in db.execute("SELECT * FROM edit_log ORDER BY id DESC")]
+    renamed = {}
+    for entry in logs:
+        after = entry["after"]
+        current = renamed.get(after["subject"], after["subject"])
+        if after["predicate"] == "名前" and entry["before"] and after["value"] == after["subject"]:
+            renamed[entry["before"]["value"]] = current
+        entry["after"] = dict(after, subject=current)
     plans = {str(r["episode"]): json.loads(r["plan"]) for r in db.execute("SELECT * FROM outlines")}
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     notes = directory / "source/style.md" if directory else None
-    payload = dict(editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+    portraits = {r["name"]:"data:image/jpeg;base64,"+base64.b64encode(r["jpeg"]).decode("ascii")
+                 for r in db.execute("SELECT name,jpeg FROM portraits JOIN entities ON entities.id=entity_id")}
+    payload = dict(portraits=portraits, editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
@@ -86,10 +96,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= (2000000 if self.path.startswith("/draft/") else 512000):
+            limit = 3200000 if self.path.startswith("/character/") else 2000000 if self.path.startswith("/draft/") else 512000
+            if not 0 < size <= limit:
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
-            lock = nullcontext() if self.path.startswith("/cli/") or self.path == "/draft/chat" else write_lock
+            lock = nullcontext() if self.path.startswith("/cli/") or self.path in ("/draft/chat","/character/describe") else write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
                 if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):

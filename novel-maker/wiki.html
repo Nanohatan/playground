@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
 <title>ホーム</title>
 <style>__CSS__</style>
 </head>
@@ -54,6 +54,17 @@
 <h2 id="personHeading"></h2>
 <p>変更した項目だけを保存します。AIには送信しません。</p>
 <form id="personForm">
+<label>人物名<input id="personName" required maxlength="150"></label>
+<small>改名すると相関図と設定の参照先も変わります。原稿や説明文中の名前はそのままです。</small>
+<details id="portraitPanel"><summary>イメージ画像と外見</summary>
+<img id="portraitPreview" alt="人物のイメージ画像" hidden>
+<label>画像を選択（JPEG・PNG・WebP）<input type="file" id="portraitFile" accept="image/jpeg,image/png,image/webp"></label>
+<p>画像は縮小して保存します。「AIで外見を説明」を押したときだけ、画像をCodexに送ります。</p>
+<div class="bar"><button type="button" id="describePortrait">AIで外見を説明</button><button type="button" class="secondary" id="removePortrait">画像を外す</button></div>
+<output id="portraitStatus" role="status"></output>
+<div id="portraitProposal" hidden><label>外見の提案（編集可）<textarea id="portraitText" maxlength="3000" rows="6"></textarea></label>
+<div class="bar"><button type="button" id="usePortrait">外見欄に反映</button><button type="button" class="secondary" id="appendPortrait">外見欄に追記</button></div></div>
+</details>
 <div id="personInputs"></div>
 <div class="personFooter">
 <output id="personMessage" role="status"></output>

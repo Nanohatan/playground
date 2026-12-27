@@ -195,3 +195,8 @@ dialog::backdrop{background:#17294060}
 .personFooter .bar{margin:4px 0}
 #personMessage{font-size:14px}
 @media(max-width:600px){.personGrid{grid-template-columns:1fr}}
+#personName,#portraitFile{width:100%;margin:5px 0}
+#portraitPanel{margin:14px 0;background:var(--soft);border:1px solid var(--line);padding:12px}
+#portraitPreview,.personPortrait{display:block;width:100%;object-fit:contain;max-height:420px}
+#portraitPreview{margin:10px auto;max-height:270px}
+#portraitPanel p,#portraitStatus{font-size:14px}

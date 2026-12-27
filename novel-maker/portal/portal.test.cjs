@@ -215,3 +215,23 @@ test('話し方の直接編集は一人称を先頭に表示し、変更分だ�
  assert.equal(e.personMessage.textContent,'更新を検出');
  assert.equal(first.children[1].value,'私');
 });
+test('人物画像の説明は提案を編集して反映した後にだけ保存する',async()=>{
+ const photo='data:image/jpeg;base64,/9j/2Q==';
+ const {visit,elements:e,win}=load(html,{...data,portraits:{澪:photo},editToken:'v'});
+ assert.match(visit('#/character/澪/summary'),/personPortrait/);
+ e.personEditor.showModal=()=>{};
+ win.editPerson('澪','summary');
+ const calls=[];
+ win.fetch=async(url,{body})=>{
+  calls.push([url,JSON.parse(body)]);
+  return {ok:url.endsWith('describe'),json:async()=>({description:'長い髪',error:'競合'})};
+ };
+ assert.equal(e.personName.value,'澪');
+ await e.describePortrait.onclick();
+ assert.deepEqual(calls,[['/character/describe',{portrait:photo}]]);
+ assert.equal(e.portraitText.value,'長い髪');
+ e.portraitText.value='長い黒髪';e.usePortrait.onclick();
+ e.personName.value='美緒';
+ await e.personForm.onsubmit({preventDefault(){}});
+ assert.deepEqual(calls[1][1],{name:'澪',newName:'美緒',token:'v',values:{外見:'長い黒髪'}});
+});

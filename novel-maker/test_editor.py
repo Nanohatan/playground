@@ -78,3 +78,32 @@ class EditorTests(unittest.TestCase):
             with self.assertRaises(ValueError), self.db:
                 editor.action(self.root,self.db,"/character/save",dict(payload,token=token)|invalid)
         self.assertEqual(editor.snapshot(self.db)[0],token)
+
+    def test_rename_with_image(self):
+        with self.db:
+            editor.commit(self.db,editor.snapshot(self.db)[0],[
+                dict(self.fact,subject='兄さん',predicate='妹',target='澪',value='澪')])
+        db=self.db
+        key=db.execute("SELECT id FROM entities WHERE name='澪'").fetchone()[0]
+        def save(**fields):
+            with db:
+                return editor.action(self.root,db,'/character/save',
+                    dict(token=editor.snapshot(db)[0],**fields))
+        image='data:image/jpeg;base64,/9j/2Q=='
+        save(name='澪',newName='美緒',portrait=image,values={'外見':'短髪'})
+        self.assertEqual(db.execute("SELECT id FROM entities WHERE name='美緒'").fetchone()[0],key)
+        self.assertEqual(db.execute("SELECT target FROM facts WHERE predicate='妹'").fetchone()[0],'美緒')
+        self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+        self.assertIn(image,wiki.render(db))
+        before=editor.snapshot(db)[0]
+        with self.assertRaises(ValueError):
+            save(name='美緒',newName='兄さん',values={'外見':'長髪'})
+        self.assertEqual(before,editor.snapshot(db)[0])
+        with patch('editor.ask',return_value='短い髪') as ask:
+            self.assertEqual(editor.action(self.root,db,'/character/describe',{'portrait':image}),
+                             {'description':'短い髪'})
+            self.assertEqual(ask.call_args.kwargs['image'],bytes.fromhex('ffd8ffd9'))
+        self.assertEqual(before,editor.snapshot(db)[0])
+        save(name='美緒',values={},portrait=None)
+        self.assertNotIn(image,wiki.render(db))
+        save(name='美緒',newName='澪',values={})

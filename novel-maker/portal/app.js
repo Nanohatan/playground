@@ -195,7 +195,8 @@ function detail(n,tab){
  if(tab==='sources')body=box('関連する記述',source.map(r=>'<details><summary>'+esc(label(r.predicate))+' ・ '+esc(showTime(r))+'　'+esc(r.lines)+'行</summary><blockquote>'+esc(r.excerpt)+'</blockquote></details>').join('')||empty());
  if(tab==='history')body=box('変更履歴',historyList(n));
  const incoming=unique(rows.filter(r=>r.target===n).map(r=>r.subject));
- const side=box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
+ const portrait=isPerson&&Object.hasOwn(model.portraits||{},n)?'<img class="personPortrait box" alt="'+esc(n)+'" src="'+esc(model.portraits[n])+'">':'';
+ const side=portrait+box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
  return '<div class="crumb">'+link(path(section),menus[section])+' / '+esc(own[0].kind)+'</div>'+
  title(n,online?(isPerson?'<div class="bar">'+link(path('edit',n),'AIで設定編集','btn secondary')+
  '<button id="editPerson">直接編集</button></div>':link(path('edit',n),'設定編集','btn')):'')+navTabs+
@@ -486,31 +487,111 @@ function editPerson(name,tab){
  group('基本情報',basic);
  if(tab!=='voice')group('話し方',voice);
  group('その他の設定',extra);
+ const appearance=fields.find(f=>f.key===existing('外見','容姿')).field;
+ const nameField=$('personName');nameField.value=name;
+ const picture=portraitEditor(name,appearance);
  const changed=()=>fields.filter(f=>f.field.value.trim()!==f.initial.trim());
  let saving=false;
  const cancel=()=>{
-  if(!saving&&(!changed().length||confirm('入力した変更を破棄しますか？')))modal.close();
+  if(!saving&&!picture.busy&&(!(changed().length||nameField.value.trim()!==name||picture.changed||picture.pending)||confirm('入力した変更を破棄しますか？')))modal.close();
  };
  $('cancelPerson').onclick=cancel;
  modal.oncancel=e=>{e.preventDefault();cancel()};
  $('personForm').onsubmit=async e=>{
   e.preventDefault();
-  if(saving)return;
-  const edits=changed();
-  if(!edits.length){msg.textContent='変更された項目はありません。';return}
+  if(saving||picture.busy)return;
+  const edits=changed(),newName=nameField.value.trim();
+  if(!newName){msg.textContent='人物名を入力してください。';return}
+  if(picture.pending&&!confirm('外見の提案が未反映です。提案を破棄して保存しますか？'))return;
+  if(!edits.length&&newName===name&&!picture.changed){msg.textContent='変更された項目はありません。';return}
   const blank=edits.find(f=>!f.field.value.trim());
   if(blank){msg.textContent=label(blank.key)+' は空欄にできません。';blank.field.focus();return}
   const values=Object.fromEntries(edits.map(f=>[f.key,f.field.value.trim()]));
   saving=true;$('savePerson').disabled=true;msg.textContent='保存中…';
+  nameField.readOnly=true;$('portraitPanel').inert=true;
   for(const f of fields)f.field.readOnly=true;
   try{
-   await portalRequest('/character/save',{name,token,values});
+   const payload={name,token,values};
+   if(newName!==name)payload.newName=newName;
+   if(picture.changed)payload.portrait=picture.data;
+   await portalRequest('/character/save',payload);
    modal.close();editName=null;await refreshData();
+   if(newName!==name&&records.has(newName)){
+    put('recent',get('recent',[]).filter(r=>r.name!==name));
+    location.hash=route(newName,tab||'summary');
+   }
   }catch(error){msg.textContent=error.message}
   finally{
-   saving=false;$('savePerson').disabled=false;
+   saving=false;$('savePerson').disabled=false;nameField.readOnly=false;$('portraitPanel').inert=false;
    for(const f of fields)f.field.readOnly=false;
   }
  };
  modal.showModal();modal.scrollTop=0;fields[0].field.focus();
+}
+
+async function readPortrait(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>16*1024*1024)
+  throw Error('16MB以内のJPEG・PNG・WebP画像を選択してください。');
+ const bitmap=await createImageBitmap(file);
+ try{
+  const canvas=document.createElement('canvas');
+  const ratio=Math.min(1,1280/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+  canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  const data=canvas.toDataURL('image/jpeg',0.88);
+  if(data.length>2666600)throw Error('画像を小さくして再度選択してください。');
+  return data;
+ }finally{bitmap.close()}
+}
+function portraitEditor(name,field){
+ const original=Object.hasOwn(model.portraits||{},name)?model.portraits[name]:null;
+ const state={data:original,busy:false,pending:false,get changed(){return this.data!==original}};
+ const file=$('portraitFile'),img=$('portraitPreview'),text=$('portraitText'),status=$('portraitStatus');
+ const proposal=$('portraitProposal'),analyze=$('describePortrait'),remove=$('removePortrait');
+ $('portraitPanel').open=false;file.value='';
+ function busy(value){
+  state.busy=value;file.disabled=$('savePerson').disabled=value;
+  analyze.disabled=remove.disabled=value||!state.data;
+  $('usePortrait').disabled=$('appendPortrait').disabled=value;
+ }
+ function display(data){
+  state.data=data;state.pending=false;img.hidden=!data;
+  if(data)img.src=data;else img.removeAttribute('src');
+  proposal.hidden=true;text.value='';status.textContent='';busy(false);
+ }
+ display(original);
+ file.onchange=async()=>{
+  const image=file.files[0];if(!image)return;
+  busy(true);status.textContent='画像を読み込んでいます…';
+  try{display(await readPortrait(image))}
+  catch(e){status.textContent='画像を読み込めません。'+e.message}
+  finally{busy(false);file.value=''}
+ };
+ remove.onclick=()=>display(null);
+ analyze.onclick=async()=>{
+  if(state.pending&&!confirm('現在の提案を作り直しますか？'))return;
+  busy(true);status.textContent='外見の特徴を読み取っています…';
+  try{
+   const data=await portalRequest('/character/describe',{portrait:state.data});
+   text.value=data.description;proposal.hidden=false;state.pending=true;
+   status.textContent='文章を確認し、外見欄に反映または追記してください。';
+   text.focus();
+  }catch(e){status.textContent=e.message}
+  finally{busy(false)}
+ };
+ text.oninput=()=>state.pending=true;
+ function apply(append){
+  const next=(append&&field.value.trim()?field.value.trim()+'\n':'')+text.value.trim();
+  if(!text.value.trim()||next.length>3000){status.textContent='外見は合計1〜3000文字で入力してください。';return}
+  if(!append&&field.value.trim()&&!confirm('現在の外見欄を提案で置き換えますか？'))return;
+  field.value=next;state.pending=false;proposal.hidden=true;
+  status.textContent='外見欄に反映しました。「変更を保存」で確定します。';
+  field.focus();field.scrollIntoView({block:'center'});
+ }
+ $('usePortrait').onclick=()=>apply(false);
+ $('appendPortrait').onclick=()=>apply(true);
+ return state;
 }
