@@ -62,3 +62,19 @@ class ServerTest(unittest.TestCase):
                     self.assertIn(target, pages)
                     if anchor:
                         self.assertIn(f'id="{anchor}"', pages[target])
+
+    def test_course_navigation(self):
+        home = get("/")[1].decode()
+        self.assertIn('href="#main"', home)
+        self.assertEqual(home.count('aria-current="page"'), 1)
+        course = json.loads((ROOT / "course.json").read_text(encoding="utf-8"))
+        for part in course["parts"]:
+            for name, chapter in part["chapters"].items():
+                with self.subTest(chapter=name):
+                    url = "/chapters/" + name
+                    html = get(url)[1].decode()
+                    self.assertIn(chapter["summary"], home)
+                    self.assertEqual(html.count('aria-current="page"'), 1)
+                    self.assertIn(f'href="{url}" aria-current="page"', html)
+                    self.assertIn('aria-controls="chapters"', html)
+                    self.assertIn('id="chapters"', html)
