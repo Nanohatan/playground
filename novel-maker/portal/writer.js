@@ -35,7 +35,7 @@ function loadWriter(doc){
  $('writer').hidden=!doc;
  if(!doc){current=null;return}
  if(!sessions.has(doc.id))sessions.set(doc.id,{id:doc.id,episode:doc.episode,text:doc.body,saved:doc.body,
-  version:doc.version,revision:0,turns:[],question:''});
+  version:doc.version,revision:0,refs:{body:true,history:true,names:[],previous:[]},turns:[],question:''});
  const s=sessions.get(doc.id);
  if(current!==s){
   $('prose').value=s.text;$('question').value=s.question;
@@ -43,7 +43,7 @@ function loadWriter(doc){
  current=s;
  $('prose').classList.toggle('serif',$('serif').checked);
  $('writingTitle').textContent=draftTitle(doc);
- writerState(s);drawChat(s);selectionCount();
+ writerState(s);drawChat(s);selectionCount();referenceSummary();$('mentions').hidden=true;
 }
 $('prose').oninput=()=>{
  const s=current;s.revision++;s.text=$('prose').value;writerState(s);selectionCount();
@@ -84,8 +84,9 @@ function drawChat(s){
  const box=$('messages');box.replaceChildren();
  if(!s.turns.length&&!s.waiting)show(box,'p','展開や台詞について相談できます。回答は本文に反映されません。');
  showQuote(s);
- for(const [question,reply,ref] of s.turns){
+ for(const [question,reply,ref,sources] of s.turns){
   show(box,'b','あなた');show(box,'p',ref?.mode==='revise'?ref.question:question);
+  show(box,'small','参照 ・ '+sources);
   if(ref?.mode==='revise'){drawRevision(box,s,ref,reply);continue}
   show(box,'b','Codex');show(box,'p',reply);
  }
@@ -94,7 +95,7 @@ function drawChat(s){
  $('sendQuestion').disabled=$('clearChat').disabled=!!s.waiting;
  box.scrollTop=box.scrollHeight;
 }
-$('question').oninput=()=>{current.question=$('question').value};
+$('question').oninput=()=>{current.question=$('question').value;mentionChoices()};
 $('question').onkeydown=e=>{
  if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();sendQuestion()}
 };
@@ -106,9 +107,11 @@ async function sendQuestion(){
  try{
   const history=s.turns.slice(-6).map(pair=>pair.slice(0,2).map(x=>x.slice(0,8000)));
   const selection=ref?{start:ref.offset,end:ref.offset+Array.from(ref.text).length}:undefined;
-  const data=await portalRequest('/draft/chat',{id:s.id,body:s.text,question:q,history,selection,mode:ref?.mode||'chat'});
+  const sources=referenceLabels(s),references=s.refs;
+  $('mentions').hidden=true;
+  const data=await portalRequest('/draft/chat',{id:s.id,body:s.text,question:q,history:references.history?history:[],selection,mode:ref?.mode||'chat',references});
   if(ref)ref.question=q;
-  s.turns.push([ref?'「'+ref.text+'」\n'+q:q,data.reply,ref]);
+  s.turns.push([ref?'「'+ref.text+'」\n'+q:q,data.reply,ref,sources]);
   if(s.quote===ref)s.quote=null;
   if(s.question.trim()===q){s.question='';if(current===s)$('question').value=''}
  }catch(e){s.chatError=e.message}
@@ -221,4 +224,100 @@ function applyRevision(s,ref,reply,action){
  ref.state=undo?'取り消し済み':insert?'挿入済み':'置き換え済み';
  ref.newEnd=start+text.length;ref.applied=undo?null:s.revision;
  field.focus();drawChat(s);
+}
+
+const refLabels={body:'現在の本文',history:'直近6往復',plot:'この話のプロット',synopsis:'作品のあらすじ',style:'文体設定'};
+function referenceLabels(s){
+ const r=s.refs;
+ return [...Object.keys(refLabels).filter(k=>r[k]).map(k=>refLabels[k]),...r.names,...r.previous].join('、')||'追加資料なし';
+}
+function referenceSummary(){
+ $('refSummary').textContent=referenceLabels(current);
+}
+function refToggle(parent,text,on,change,disabled=false){
+ const label=show(parent,'label',''),field=show(label,'input','');
+ field.type='checkbox';field.checked=on;field.disabled=disabled;
+ show(label,'span',text);
+ field.onchange=()=>{change(field.checked);referenceSummary()};
+}
+function chooseRef(key,value,checked){
+ const items=new Set(current.refs[key]);
+ if(checked)items.add(value);else items.delete(value);
+ current.refs[key]=[...items];referenceSummary();
+}
+function refMatches(query){
+ const term=query.trim().toLowerCase();
+ const matches=[...people,...world].filter(name=>facts(name).some(r=>!legacy(r))&&
+  (name.toLowerCase().includes(term)||facts(name).some(r=>!legacy(r)&&/呼び名|異名|通称|別名/.test(r.predicate)&&r.value.toLowerCase().includes(term))));
+ return matches.sort((a,b)=>Number(current.text.includes(b))-Number(current.text.includes(a)));
+}
+function showProfile(name){
+ const card=$('refCard');card.replaceChildren();
+ if(!name){show(card,'small','該当する項目はありません。');return}
+ const r=current.refs,ep=current.episode;
+ show(card,'h3',name);
+ refToggle(card,'相談に含める',r.names.includes(name),on=>{
+  chooseRef('names',name,on);renderNames(name);
+ });
+ const rows=facts(name).filter(f=>!legacy(f));
+ const edges=model.relationships.filter(x=>(x.subject===name||x.target===name)&&
+  (!x.valid_from||x.valid_from<=ep)&&(!x.valid_to||x.valid_to>=ep));
+ const dl=show(card,'dl','');
+ const field=(k,v)=>{show(dl,'dt',k);show(dl,'dd',v)};
+ if(person(name)){
+  for(const keys of [['一人称'],['二人称'],['口調','話し方'],['性格','基本性格'],['概要'],['台詞例','台詞']]){
+   const item=rows.find(f=>keys.includes(f.predicate));
+   if(item||keys[0]==='一人称')field(keys[0],item?.value||'未登録');
+  }
+  const affiliation=edges.filter(x=>x.subject===name&&x.category==='所属').map(x=>x.target);
+  const fixed=rows.find(x=>['所属','所属勢力','所属組織'].includes(x.predicate)&&!x.target);
+  if(affiliation.length||fixed)field('所属',affiliation.join('、')||fixed.value);
+ }else for(const row of rows)field(label(row.predicate),row.value);
+ show(card,'b','第'+ep+'話の関係');
+ if(!edges.length)show(card,'p','未登録');
+ for(const x of edges)show(card,'p',x.subject+' → '+x.target+'（'+x.predicate+'）');
+}
+function renderNames(preferred){
+ const list=$('refNames'),names=refMatches($('findRef').value);
+ list.replaceChildren();
+ for(const name of names){
+  const b=control(list,(current.refs.names.includes(name)?'✓ ':'')+name,()=>showProfile(name));
+  b.className='ghost';
+ }
+ showProfile(names.includes(preferred)?preferred:names[0]);
+}
+function openReferences(query){
+ const r=current.refs,basics=$('refBasics'),past=$('pastChoices');
+ basics.replaceChildren();past.replaceChildren();
+ const missing={plot:!model.plans[current.episode],synopsis:!model.synopsis,style:!model.notes};
+ for(const [k,text] of Object.entries(refLabels)){
+  refToggle(basics,text+(missing[k]?'（未登録）':''),!!r[k],on=>r[k]=on,missing[k]&&!r[k]);
+ }
+ for(const d of model.drafts.filter(d=>d.episode&&d.episode<current.episode)){
+  refToggle(past,draftTitle(d)+' ・ '+d.id,r.previous.includes(d.id),on=>chooseRef('previous',d.id,on));
+ }
+ $('pastPanel').hidden=!past.children.length;
+ $('findRef').value=query;renderNames(query);
+ $('refDialog').showModal();
+}
+$('findRef').oninput=()=>renderNames();
+$('pickRefs').onclick=()=>openReferences('');
+$('profileText').onclick=()=>{
+ const f=$('prose');
+ openReferences(f.value.slice(f.selectionStart,f.selectionEnd).trim().slice(0,100));
+};
+$('doneRefs').onclick=()=>$('refDialog').close();
+function mentionChoices(){
+ const list=$('mentions'),field=$('question'),end=field.selectionStart;
+ const match=field.value.slice(0,end).match(/[@＠]([^@＠\s]*)$/u);
+ list.replaceChildren();list.hidden=true;
+ if(!match)return;
+ for(const name of refMatches(match[1]).slice(0,6)){
+  list.hidden=false;
+  control(list,name,()=>{
+   field.setRangeText('@'+name+' ',end-match[0].length,end,'end');
+   current.question=field.value;chooseRef('names',name,true);
+   list.hidden=true;field.focus();
+  }).className='ghost';
+ }
 }

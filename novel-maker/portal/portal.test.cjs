@@ -179,3 +179,20 @@ test('推敲対象の引用、差分、置換、挿入、取り消し、古い�
  assert.ok(!button('置き換え'));
  await e.saveText.onclick();
 });
+test('プロフィールの閲覧と参照登録を区別し、話数で関係を絞る',async()=>{
+ const {visit,elements:e,win}=load(html,{...data,drafts:[{id:'d',episode:4,body:'澪'}]});
+ visit('#/draft/d');
+ e.refDialog.showModal=()=>{};
+ e.prose.selectionStart=0;e.prose.selectionEnd=1;
+ e.profileText.onclick();
+ assert.equal(e.refCard.children[0].textContent,'澪');
+ assert.ok(!e.refCard.children.some(x=>x.textContent.includes('兄')));
+ assert.ok(!e.refSummary.textContent.includes('澪'));
+ const toggle=e.refCard.children[1].children[0];
+ toggle.checked=true;toggle.onchange();
+ assert.ok(e.refSummary.textContent.includes('澪'));
+ let sent;
+ win.fetch=async(url,{body})=>{sent=JSON.parse(body);return {ok:true,json:async()=>({reply:'回答'})}};
+ e.question.value='相談';e.question.oninput();await e.sendQuestion.onclick();
+ assert.deepEqual(sent.references.names,['澪']);
+});

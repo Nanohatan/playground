@@ -171,3 +171,17 @@ dialog::backdrop{background:#17294060}
 .revision del{background:#ffe0df;color:#842b2b}
 .revision ins{background:#d6f6df;color:#13592b}
 .revision button{padding:5px 8px}
+#refDialog{width:min(760px,95vw);max-height:90dvh;overflow:auto}
+#refDialog label{margin:6px 0}
+#refDialog input[type=checkbox]{margin-right:7px}
+#refBasics{display:flex;flex-wrap:wrap;gap:0 16px}
+#findRef{width:100%}
+.refGrid{display:grid;grid-template-columns:36% 1fr;gap:12px;margin:12px 0}
+.refGrid>* ,#pastChoices{max-height:38vh;overflow:auto;padding:10px;background:var(--soft)}
+#refNames button,#mentions button{display:block;text-align:left;overflow-wrap:anywhere}
+#refCard dd{margin:0 0 8px;white-space:pre-wrap}
+#refCard p{font-size:14px}
+#refSummary,#mentions{display:block;max-height:9vh;overflow:auto}
+#messages small{display:block;margin-bottom:8px}
+#consult .pad{max-height:55%;overflow:auto}
+@media(max-width:600px){.refGrid{grid-template-columns:1fr}#refNames{max-height:14vh}}

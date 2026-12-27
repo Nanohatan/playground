@@ -62,3 +62,29 @@ class ManuscriptTest(unittest.TestCase):
                                  selection=invalid)
             self.assertEqual(ask.call_count,1)
         self.assertEqual(wiki.manuscripts(self.db,self.root),[self.doc])
+
+    def test_selected_references_only(self):
+        import json
+        other=self.request('create',episode=2)
+        refs=dict(names=['澪'],previous=[self.doc['id']],body=False,history=False,style=True)
+        (self.root/'source').mkdir()
+        (self.root/'source/style.md').write_text('短文主体')
+        context=dict(facts=[dict(subject='澪',predicate='性格',value='慎重'),
+                            dict(subject='律',predicate='性格',value='秘密の設定')],
+                     relationships=[dict(subject='澪',predicate='兄',target='律',description='兄妹')],
+                     last='過去の本文',summaries=['別の要約'])
+        with patch('rewrite.fetch_context',return_value=context) as fetch, patch('editor.ask',return_value='回答') as ask:
+            self.request('chat',id=other['id'],body='未選択本文',history=[['相談','未選択履歴']],
+                         question='確認',references=refs)
+            fetch.assert_called_once_with(self.root,2)
+            prompt=ask.call_args.args[0]
+            for text in ['短文主体','出発','慎重','兄妹']:
+                self.assertIn(text,prompt)
+            for text in ['秘密の設定','過去の本文','別の要約','未選択本文','未選択履歴']:
+                self.assertNotIn(text,prompt)
+            with self.assertRaises(ValueError):
+                self.request('chat',id=self.doc['id'],question='相談',references={'previous':[other['id']]})
+            context['projectId']='other'
+            with self.assertRaises(ValueError):
+                self.request('chat',id=other['id'],question='相談',references=refs)
+            self.assertEqual(ask.call_count,1)

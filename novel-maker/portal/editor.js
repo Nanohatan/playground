@@ -105,7 +105,7 @@ $('apply').onclick=()=>run('/apply',proposal,()=>{
 $('analyze').onclick=()=>run('/style',{text:$('sample').value},d=>{
  $('notes').value=d.notes;styleDirty=true;$('status').textContent='分析結果を確認し、必要な箇所を編集してください。まだ保存されていません。';
 });
-$('save').onclick=()=>run('/style-save',{text:$('notes').value},()=>{styleDirty=false;$('status').textContent='文体の指定を更新しました。'});
+$('save').onclick=()=>run('/style-save',{text:$('notes').value},()=>{model.notes=$('notes').value.trim();styleDirty=false;$('status').textContent='文体の指定を更新しました。'});
 
 $('trialSummary').onclick=()=>{
  const lines=$('trialLines');
