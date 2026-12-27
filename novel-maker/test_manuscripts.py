@@ -88,3 +88,16 @@ class ManuscriptTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.request('chat',id=other['id'],question='相談',references=refs)
             self.assertEqual(ask.call_count,1)
+
+    def test_trash(self):
+        other = self.request('create',episode=1,body='別稿')
+        params = dict(id=self.doc['id'],version=self.doc['version'])
+        with self.assertRaises(ValueError):
+            self.request('delete',id=self.doc['id'],version='old')
+        self.request('delete',**params)
+        self.assertEqual(wiki.manuscripts(self.db,self.root),[other])
+        self.assertEqual(self.request('trash')['items'][0]['id'],self.doc['id'])
+        self.assertEqual(self.request('restore',**params),self.doc)
+        self.assertEqual(self.request('trash')['items'],[])
+        with self.assertRaises(ValueError):
+            self.request('delete',id='scene-1',version='old')

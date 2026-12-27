@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import json
 import project
+import plan_files
 import uuid
 import os
 import re
@@ -11,7 +12,7 @@ import sqlite3
 import tempfile
 
 BASE = Path(__file__).resolve().parent
-NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore|fresh)\.sqlite")
+NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore|fresh|plan|undo)\.sqlite")
 SETTINGS = ("entities", "relation_types", "facts", "evidence", "relationships", "edit_log", "portraits", "analyses", "consultations")
 TABLES = ("work", "project_info", "outlines", "scenes") + SETTINGS
 
@@ -128,7 +129,9 @@ def action(root, db, operation, payload):
                 initial(source, seed)
             elif source.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                 raise ValueError("バックアップが破損しています。")
-            saved = snapshot(data, operation)
+            files = plan_files.restore(source, project.files(root,source)) if operation=="restore" else {}
+            saved = snapshot(data, "undo" if files else operation)
+            plan_files.attach(folder/saved,files)
             if operation == "restore" and project.identifier(source) != project.identifier(db):
                 archive(data, db)
             replace(db, source, SETTINGS if operation == "reset" else TABLES)
@@ -137,6 +140,8 @@ def action(root, db, operation, payload):
                 db.execute("DELETE FROM active_project")
                 if key:
                     db.execute("INSERT INTO active_project VALUES(1,?)", (key,))
+                if files:
+                    plan_files.finish(db,files)
         return {"saved": saved}
 
 

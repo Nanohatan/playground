@@ -225,3 +225,18 @@ dialog::backdrop{background:#17294060}
 #changePlan .warning{color:var(--removed)}
 #threadStatus{display:block;font-size:14px}
 @media(max-width:980px){#consultGrid{grid-template-columns:1fr}#consultGrid>.box:last-child{height:auto}}
+.planFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel)}
+#applyDialog{width:min(790px,95vw);max-height:90dvh;overflow:auto;padding-bottom:0}
+#applyDialog .planFooter{position:sticky;bottom:0}
+#applyDiff article{border-block-start:1px solid var(--line);padding:12px 0}
+#applyDiff p{white-space:pre-wrap;margin-bottom:12px}
+#applyDiff del{color:#842b2b;background:#ffe0df}
+#applyDiff ins{color:#13592b;background:#d6f6df}
+#applyStatus:not(:empty),#changePlan .verified{padding:12px;background:var(--soft)}
+#changePlan input:not([type=checkbox]),#changePlan select{width:100%}
+.draftRow{display:flex;align-items:center;gap:8px;padding-right:12px;border-bottom:1px solid var(--line)}
+.draftRow>:first-child{flex:1;min-width:0;border:0}
+.draftRow button{flex:none}
+button.trashAction{color:var(--removed)}
+#trashItems .draftRow{padding:12px 0}
+#trashItems small{display:block}

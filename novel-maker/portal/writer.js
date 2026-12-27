@@ -74,6 +74,8 @@ $('createDraft').onclick=()=>createDraft(Number($('draftNumber').value),$('draft
 $('saveCopy').onclick=()=>createDraft(current.episode,'',current.text,current);
 function bindWriter(doc){
  loadWriter(doc);
+ if($('openTrash'))$('openTrash').onclick=openTrash;
+ for(const b of document.querySelectorAll('[data-remove-draft]'))b.onclick=()=>removeDraft(b.dataset.removeDraft);
  if($('startDraft'))$('startDraft').onclick=()=>{
   $('draftNumber').value=1+Math.max(0,...model.drafts.map(d=>d.episode||0));
   $('draftName').value='';$('draftError').textContent='';$('newDraft').showModal();
@@ -320,4 +322,47 @@ function mentionChoices(){
    list.hidden=true;field.focus();
   }).className='ghost';
  }
+}
+
+$('deleteDraft').onclick=()=>removeDraft(current.id);
+async function removeDraft(id){
+ const doc=model.drafts.find(d=>d.id===id),s=sessions.get(id);
+ if(!doc?.episode)return;
+ if(s&&(s.saving||s.saved!==s.text||s.waiting)){
+  alert('保存や相談が完了してから削除してください。');return;
+ }
+ if(!confirm(draftTitle(doc)+'\n'+id+'\nこの原稿だけをごみ箱に移しますか？ 原稿一覧のごみ箱から復元できます。'))return;
+ $('prose').readOnly=true;
+ try{
+  await portalRequest('/draft/delete',{id,version:doc.version});
+  sessions.delete(id);
+  for(const session of sessions.values())session.refs.previous=session.refs.previous.filter(x=>x!==id);
+  model.drafts=model.drafts.filter(d=>d.id!==id);indexData();
+  put('recent',get('recent',[]).filter(r=>r.url!==path('draft',id)));
+  if(current?.id===id)location.hash=path('draft');
+  else render();
+ }catch(e){alert(e.message)}
+ finally{$('prose').readOnly=false}
+}
+async function openTrash(){
+ const dialog=$('draftTrash'),list=$('trashItems'),status=$('trashStatus');
+ list.replaceChildren();status.textContent='読み込み中…';dialog.showModal();
+ try{
+  const {items}=await portalRequest('/draft/trash');
+  status.textContent=items.length?'':'ごみ箱は空です。';
+  for(const item of items){
+   const row=show(list,'div','');row.className='draftRow';
+   const text=show(row,'div','');
+   show(text,'strong',item.title||'第'+item.episode+'話');
+   show(text,'small',item.id);
+   const button=control(row,'復元',async()=>{
+    button.disabled=true;
+    try{
+     const doc=await portalRequest('/draft/restore',{id:item.id,version:item.version});
+     updateDraft(doc);dialog.close();render();
+     $('status').textContent='原稿を復元しました。';
+    }catch(e){status.textContent=e.message;button.disabled=false}
+   });
+  }
+ }catch(e){status.textContent=e.message}
 }

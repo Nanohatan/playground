@@ -206,12 +206,16 @@ function detail(n,tab){
 function draftPage(id){
  const d=model.drafts.find(x=>x.id===id);
  if(online&&d?.episode)return '';
- if(online&&!d)return title('原稿','<button id="startDraft">＋ 新しい原稿</button>')+box('原稿一覧',draftLinks());
+ if(online&&!d)return title('原稿','<div class="row"><button id="openTrash" class="secondary">ごみ箱</button><button id="startDraft">＋ 新しい原稿</button></div>')+box('原稿一覧',draftLinks());
  return title('原稿','<span class="pill">閲覧のみ</span>')+
  (d?grid('<section class="box"><h2>'+esc(draftTitle(d))+'</h2><div class="reader '+($('serif').checked?'serif':'')+'">'+esc(d.body)+'</div></section>',box('原稿一覧',draftLinks())):box('原稿一覧',draftLinks()));
 }
 function draftLinks(){
- return model.drafts.map(d=>listItem(path('draft',d.id),draftTitle(d),(d.date?date(d.date)+'　':'')+d.body.replace(/^#+.*$/gm,'').replace(/\s/g,'').length+'文字')).join('')||empty('まだ原稿がありません。');
+ return model.drafts.map(d=>{
+  const item=listItem(path('draft',d.id),draftTitle(d),(d.date?date(d.date)+'　':'')+d.body.replace(/^#+.*$/gm,'').replace(/\s/g,'').length+'文字');
+  if(!online||!d.episode)return item;
+  return '<div class="draftRow">'+item+'<button class="ghost trashAction" data-remove-draft="'+esc(d.id)+'" aria-label="'+esc(draftTitle(d))+'を削除">削除</button></div>';
+ }).join('')||empty('まだ原稿がありません。');
 }
 function closeSearch(){
  $('results').hidden=true;$('query').setAttribute('aria-expanded','false');
@@ -350,7 +354,7 @@ indexData();render();
 function snapshotLabel(file){
  const [day,time,reason]=file.split('-');
  const stamp=day.slice(0,4)+'-'+day.slice(4,6)+'-'+day.slice(6)+'T'+time.slice(0,2)+':'+time.slice(2,4)+':'+time.slice(4,6)+'Z';
- return new Date(stamp).toLocaleString('ja-JP')+' ・ '+({'fresh.sqlite':'完全リセット前','reset.sqlite':'リセット前','restore.sqlite':'復元前','manual.sqlite':'手動'})[reason];
+ return new Date(stamp).toLocaleString('ja-JP')+' ・ '+({'plan.sqlite':'計画適用前','undo.sqlite':'計画復元前','fresh.sqlite':'完全リセット前','reset.sqlite':'リセット前','restore.sqlite':'復元前','manual.sqlite':'手動'})[reason];
 }
 const backupRequest=(action,body)=>portalRequest('/backup/'+action,body);
 async function portalRequest(url,body={}){
@@ -369,7 +373,7 @@ async function manageBackup(action){
  if(replace){
   if(pendingDraft()||dirty||styleDirty||proposal){status.textContent='未保存の原稿、プロット、文体、設定案を先に確認してください。';return}
   const message=fresh?'「'+model.title+'」から空の新作「'+title+'」に切り替えます。設定・原稿・プロット・文体は引き継ぎません。':action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
-   snapshotLabel(list.value)+' のDBに戻します。DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
+   snapshotLabel(list.value)+(/-(plan|undo)\.sqlite$/.test(list.value)?' のDBと対象原稿に戻します。':' のDBに戻します。')+'DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
   if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
  }
  backupBusy=true;

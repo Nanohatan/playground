@@ -36,12 +36,20 @@
 <output id="threadStatus" role="status"></output>
 </div></section>
 <section class="box"><div class="row"><h2>変更計画</h2><button id="makePlan">変更計画を作成</button></div>
-<div id="planScroll" class="pad"><p>計画は検討用です。設定・プロット・原稿には反映されません。</p>
+<div id="planScroll" class="pad"><p>変更案を直接編集し、反映する項目を選択してください。最終確認までは作品に反映されません。</p>
 <div class="bar"><select id="planVersion" aria-label="計画の版" hidden></select><select id="planPriority" aria-label="重要度" hidden><option>すべて</option><option>必須</option><option>要相談</option><option>任意</option></select></div>
-<div id="changePlan"></div></div></section>
+<div id="changePlan"></div></div>
+<div class="planFooter" id="applyTools" hidden><span id="applyCount"></span><button id="showApply">差分を確認</button></div>
+<output id="applyStatus" role="status"></output></section>
+<dialog id="applyDialog"><h2>一括適用の確認</h2>
+<p>選択した変更だけを反映します。適用前にDBと対象の原稿をバックアップします。未選択の変更は今回の計画には含めません。</p>
+<div id="applyDiff"></div>
+<div class="planFooter"><label><input type="checkbox" id="verifyAfter" checked>適用後にAIで再検証</label>
+<button class="secondary" id="cancelApply">戻る</button><button id="confirmApply">一括適用</button></div>
+</dialog>
 </div></section>
 <section id="writer" hidden>
-<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="reviewDraft">原稿レビュー</button><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
+<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="deleteDraft" class="secondary trashAction">削除</button><button id="reviewDraft">原稿レビュー</button><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
 <div id="writingDesk">
 <section class="box paper">
 <div class="row"><span id="wordCount"></span><small id="saveState" role="status"></small><button id="saveText">保存</button><button class="secondary" id="saveCopy">別稿に保存</button></div>
@@ -103,6 +111,8 @@
 </div>
 </form>
 </dialog>
+<dialog id="draftTrash"><div class="row"><h2>原稿のごみ箱</h2><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
+<div id="trashItems"></div><output id="trashStatus" role="status"></output></dialog>
 <dialog id="newDraft"><h2>新しい原稿</h2>
 <label>話数<input id="draftNumber" type="number" min="1" max="9999"></label>
 <label>題名（任意）<input id="draftName" maxlength="150"></label>
@@ -133,7 +143,7 @@
 <label><input id="serif" type="checkbox"> 原稿本文を明朝体で表示</label>
 <section id="backups" hidden>
 <h3>作品DBのバックアップ</h3>
-<p>保存先は data/backups です。原稿ファイル・元資料・文体ファイルは対象外です。</p>
+<p>保存先は data/backups です。変更計画の適用前は対象原稿も保存します。通常のバックアップはDBのみです。</p>
 <button id="backupNow">バックアップを作成</button>
 <label>保存日時<select id="snapshots"></select></label>
 <div class="bar"><button id="restoreDb" class="secondary">選択したDBを復元</button>

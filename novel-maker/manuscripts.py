@@ -28,6 +28,17 @@ def handle(root, db, route, payload, ask):
     folder = project.files(root, db) / "manuscript/rewrite"
     if folder.is_symlink() or folder.parent.is_symlink():
         raise ValueError("原稿フォルダーを確認してください。")
+    trash = folder / ".trash"
+    if trash.is_symlink():
+        raise ValueError("ごみ箱の場所を確認してください。")
+    if route == "/draft/trash":
+        items = []
+        for path in trash.glob("episode-*.md"):
+            if NAME.fullmatch(path.name) and path.is_file() and not path.is_symlink():
+                item = document(path)
+                item["title"] = item.pop("body").split("\n",1)[0].lstrip("# ").strip()[:80]
+                items.append(item)
+        return {"items":sorted(items,key=lambda x:x["date"],reverse=True)}
     body = payload.get("body", "")
     if not isinstance(body, str) or len(body) > 200000:
         raise ValueError("本文は20万字以内で入力してください。")
@@ -46,9 +57,20 @@ def handle(root, db, route, payload, ask):
     name = payload.get("id")
     if not isinstance(name, str) or Path(name).name != name or not NAME.fullmatch(name):
         raise ValueError("原稿名が不正です。")
-    path = folder / name
+    path = (trash if route == "/draft/restore" else folder) / name
     if path.is_symlink() or not path.is_file():
         raise ValueError("原稿が見つかりません。")
+    if route in ("/draft/delete","/draft/restore"):
+        deleting = route == "/draft/delete"
+        if payload.get("version") != version(path.read_text(encoding="utf-8")):
+            raise ValueError("原稿が更新されています。読み込み直して確認してください。")
+        if deleting:
+            trash.mkdir(exist_ok=True)
+        dest = (trash if deleting else folder) / name
+        if dest.exists() or dest.is_symlink():
+            raise ValueError("同名の原稿があるため移動できません。")
+        path.rename(dest)
+        return {"id":name} if deleting else document(dest)
     if route == "/draft/save":
         if "body" not in payload or version(path.read_text(encoding="utf-8")) != payload.get("version"):
             raise ValueError("別の編集を検出しました。内容を残すには「別稿に保存」を選んでください。")

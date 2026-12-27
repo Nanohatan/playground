@@ -1,4 +1,4 @@
-"""Project discussions and proposed plans. No writes to canonical story tables."""
+"""Project discussions and proposed plans. Only explicit approval writes canonical data."""
 import hashlib
 import json
 import uuid
@@ -81,6 +81,12 @@ def plan_result(db, raw, sources, data):
                 raise ValueError("新規設定の名前を確認できません。")
             source=dict(id=0,kind="新規設定",title=title)
             before="未登録"
+        if source["kind"]=="新規設定":
+            for field in ("subject","predicate","entityKind"):
+                if isinstance(item.get(field),str):
+                    source[field]=item[field]
+        if source["kind"]=="関係" and isinstance(item.get("relationType"),str):
+            source["suggestedType"]=item["relationType"]
         name=source.get("subject")
         hits=analysis.impact(db,data,name) if name else []
         if name:
@@ -100,6 +106,9 @@ def load(db, key):
 
 
 def handle(root,db,route,payload,ask):
+    if route in ("/consult/apply","/consult/verify"):
+        import plan_apply
+        return plan_apply.handle(root,db,route,payload,ask)
     if route=="/consult/list":
         return {"threads":[dict(id=k,title=t) for k,t in db.execute(
             "SELECT id,title FROM consultations ORDER BY updated DESC,rowid DESC")]}
@@ -110,7 +119,7 @@ def handle(root,db,route,payload,ask):
     if route=="/consult/load":
         if thread["plans"]:
             last=thread["plans"][-1]
-            thread["stale"]=last["stamp"]!=materials(root,db,last["includeText"])[0]
+            thread["stale"]=last.get("appliedStamp",last["stamp"])!=materials(root,db,last["includeText"])[0]
         return thread
     if route not in ("/consult/chat","/consult/plan") or payload.get("revision")!=thread["revision"]:
         raise ValueError("別の画面で更新されました。相談を開き直してください。")
@@ -131,9 +140,15 @@ def handle(root,db,route,payload,ask):
         prompt+='''変更計画をJSONだけで返す。資料のidを使い、全体から影響先を調べる。
 {"items":[{"id":1,"priority":"必須","quote":"原稿・プロットは資料内の連続した原文を正確に抜粋","after":"具体的な変更案","reason":"変更理由"}],"questions":["未解決事項"]}
 priorityは必須・要相談・任意。最大40件。新規設定だけidを0にしてtitleも付ける。
-すべての原稿・プロットの引用は文字どおり一致させる。未確定事項は要相談として明示する。'''
+afterは指示や説明ではなく、そのまま差し替え可能な完成文だけにする。関係のafterは説明文のみとし、関係名を変更する場合はrelationTypeに新しい関係名を入れる。新規設定はsubject（項目名）、predicate（属性名）、entityKind（人物・場所・世界・物・事件・伏線）を付ける。
+原稿・プロットは一意な箇所を引用し、プロットの複数の欄をまたがない。すべての原稿・プロットの引用は文字どおり一致させる。未確定事項は要相談として明示する。'''
     last=thread["plans"][-1] if thread["plans"] else None
-    request=dict(資料=sources,相談履歴=thread["turns"],前回の計画=last,今回の希望=question.strip())
+    edits=payload.get("edits",[])
+    if not isinstance(edits,list) or len(edits)>40:
+        raise ValueError("編集内容を確認してください。")
+    if edits:
+        prompt+="前回計画への作者の編集を考慮する。indexは0始まりで、checkedは採用希望を示す。"
+    request=dict(資料=sources,相談履歴=thread["turns"],前回の計画=last,作者の編集=edits,今回の希望=question.strip())
     text=json.dumps(request,ensure_ascii=False)
     if len(text)>220000:
         raise ValueError("資料と会話が長すぎます。原稿を外すか新しい相談を開始してください。")
@@ -144,7 +159,7 @@ priorityは必須・要相談・任意。最大40件。新規設定だけidを0�
     if materials(root,db,include)[0]!=stamp:
         raise ValueError("相談中に作品データが変わりました。再送してください。")
     if route=="/consult/chat":
-        thread["turns"].append(dict(question=question.strip(),reply=answer,includeText=include))
+        thread["turns"].append(dict(question=question.strip(),reply=answer,includeText=include,edits=edits))
     else:
         plan=plan_result(db,answer,sources,data)
         thread["plans"].append(dict(plan,stamp=stamp,includeText=include,turn=len(thread["turns"]),request=question.strip()))

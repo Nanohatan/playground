@@ -283,3 +283,34 @@ test('作品相談の会話から変更計画を作り、原稿の送信は明�
  assert.equal(e.planVersion.children.length,1);
  assert.equal(e.makePlan.textContent,'計画を再作成');
 });
+test('変更計画から編集して選んだ候補だけを確認後に反映し、別リクエストで検証',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ const calls=[];
+ const thread={id:'t',title:'変更',revision:2,turns:[{question:'出身変更',reply:'回答'}],
+  plans:[{turn:1,questions:[],items:['出身','一人称'].map(title=>({
+   priority:'必須',source:{title,kind:'人物'},before:'港',after:'町',related:[],reason:'確認'}))}]};
+ win.fetch=async(url,{body}={})=>{
+  if(url==='/')return {ok:false};
+  const payload=JSON.parse(body);calls.push([url,payload]);
+  if(url==='/consult/apply'){
+   thread.plans[0].applied=payload.selection;thread.revision=3;
+  }
+  if(url==='/consult/verify')thread.plans[0].verification='確認完了';
+  return {ok:true,json:async()=>url.endsWith('list')?{threads:[thread]}:thread};
+ };
+ visit('#/consult');await new Promise(resolve=>setImmediate(resolve));
+ const card=e.changePlan.children.find(c=>c.children.some(x=>x.children.some(y=>y.type==='checkbox')));
+ const controls=card.children.flatMap(x=>x.children);
+ const check=controls.find(x=>x.type==='checkbox'),field=controls.find(x=>x.rows===4);
+ field.value='山村';field.oninput();check.checked=true;check.onchange();
+ e.applyDialog.showModal=()=>{};e.applyDialog.close=()=>{};e.verifyAfter.checked=true;
+ e.showApply.onclick();
+ assert.equal(e.applyDiff.children.length,1);
+ assert.equal(calls.length,2);
+ await e.confirmApply.onclick();
+ assert.equal(calls[2][0],'/consult/apply');
+ assert.deepEqual(calls[2][1].selection,[{index:0,after:'山村'}]);
+ assert.equal(calls[3][0],'/consult/verify');
+ assert.equal(calls[3][1].revision,3);
+ assert.equal(e.applyTools.hidden,true);
+});
