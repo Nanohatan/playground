@@ -1,4 +1,5 @@
 import os
+import relations
 import sqlite3
 import sys
 from pathlib import Path
@@ -42,20 +43,15 @@ def sources():
 
 
 @mcp.tool()
-def context(subject: str = "") -> dict[str, Any]:
-    """設定資料、直近の本文、要約、最新の事実を取得。名前指定時は関係先も検索。"""
+def context(subject: str = "", episode: int | None = None) -> dict[str, Any]:
+    """設定資料、直近の本文、要約、最新の事実を取得。episodeは関係の有効期間だけを絞り込む。省略時は全期間。"""
     with connect() as db:
         scenes = db.execute("SELECT * FROM scenes ORDER BY id DESC LIMIT 5").fetchall()
-        facts = db.execute("""
-            SELECT subject,kind,predicate,value,target,scene,status,episode FROM wiki f WHERE version=1 AND scene=(
-                SELECT max(scene) FROM facts WHERE subject=f.subject
-                AND predicate=f.predicate)
-            AND (?='' OR subject=? OR target=?) AND coalesce(status,'') NOT LIKE '旧稿・%' ORDER BY subject,predicate
-        """, (subject, subject, subject))
         return dict(source=sources(), revision=scenes[0]["id"] if scenes else -1,
                     last=scenes[0]["body"] if scenes else "",
                     summaries=[s["summary"] for s in reversed(scenes)],
-                    facts=[dict(f) for f in facts])
+                    relationships=relations.read(db, subject, episode),
+                    facts=relations.facts(db, subject, episode))
 
 
 def export():
@@ -105,9 +101,26 @@ def apply_edits(snapshot: str, changes: list[Fact]) -> dict[str, int]:
         return {"count": commit(db, snapshot, [f.model_dump() for f in changes])}
 
 
+def save_relation(source_id: int, target_id: int, type_id: int, description: str = "",
+                  valid_from: int | None = None, valid_to: int | None = None,
+                  relation_id: int | None = None) -> int:
+    """確認済みの関係を登録。既存の期間・説明を更新する場合はrelation_idを指定。"""
+    with connect() as db:
+        return relations.save(db, source_id, target_id, type_id, description,
+                              valid_from, valid_to, relation_id)
+
+
+def relation_catalog() -> dict[str, Any]:
+    """登録済みの項目と関係種別のID一覧。"""
+    with connect() as db:
+        return relations.catalog(db)
+
+
 if __name__ == "__main__":
     if not read_only and "--editor" in sys.argv:
         mcp.tool()(apply_edits)
+        mcp.tool()(relation_catalog)
+        mcp.tool()(save_relation)
     elif not read_only:
         mcp.tool()(submit)
     mcp.run(transport="stdio")

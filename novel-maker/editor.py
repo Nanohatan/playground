@@ -115,6 +115,13 @@ def propose(db, instruction):
 
 
 def action(root, db, route, payload):
+    if route == "/relations":
+        import relations
+        if not isinstance(payload, dict) or set(payload) != {
+            "source_id", "target_id", "type_id", "description", "valid_from", "valid_to", "relation_id"
+        }:
+            raise ValueError("関係の入力項目を確認してください。")
+        return {"id": relations.save(db, **payload)}
     if route == "/synopsis":
         synopsis = payload["text"].strip()
         if len(synopsis) > 5000:

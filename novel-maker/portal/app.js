@@ -108,9 +108,42 @@ function fields(items){
  return items.length?'<dl class="fields">'+items.map(r=>'<div><dt>'+esc(label(r.predicate))+'</dt><dd>'+esc(r.value)+
  (legacy(r)?' <span class="pill">旧稿</span>':'')+(r.target&&records.has(r.target)?'<br>'+link(route(r.target),r.target+' ↗'):'')+'</dd></div>').join('')+'</dl>':empty();
 }
-const connections=n=>rows.filter(r=>r.target&&records.has(r.target)&&(r.subject===n||r.target===n));
+let graphEpisode=null;
+const connections=n=>model.relationships.filter(r=>records.has(r.subject)&&records.has(r.target)
+ &&(r.subject===n||r.target===n)&&(!graphEpisode||((!r.valid_from||r.valid_from<=graphEpisode)
+ &&(!r.valid_to||graphEpisode<=r.valid_to))));
 const neighbor=(n,r)=>r.subject===n?r.target:r.subject;
+function relationForm(n,r){
+ if(!online)return '';
+ const source=model.entities.find(x=>x.name===n);
+ const options=items=>items.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
+ const fields=r?'':'<label>相手<select required name="target_id">'+options(model.entities.filter(x=>x!==source&&records.has(x.name)))+'</select></label>'+
+  '<label>関係<select required name="type_id">'+options(model.relation_types)+'</select></label>';
+ return '<details><summary>'+(r?'期間・説明を編集':'関係を追加')+'</summary><form class="relation-form" data-source="'+source.id+'" data-target="'+(r?.target_id||'')+'" data-type="'+(r?.type_id||'')+'" data-id="'+(r?.id||'')+'">'+
+ fields+'<label>開始話<input name="valid_from" type="number" min="1" placeholder="指定なし" value="'+(r?.valid_from||'')+'"></label>'+
+ '<label>終了話（含む）<input name="valid_to" type="number" min="1" placeholder="指定なし" value="'+(r?.valid_to||'')+'"></label>'+
+ '<label>説明<textarea name="description" maxlength="2000">'+esc(r?.description)+'</textarea></label>'+
+ '<button type="submit">保存</button></form></details>';
+}
+function bindGraph(){
+ if(!$('graphEpisode'))return;
+ $('graphEpisode').onchange=e=>{
+  if(e.target.reportValidity()){graphEpisode=Number(e.target.value)||null;render()}
+ };
+ for(const f of document.querySelectorAll('.relation-form'))f.onsubmit=e=>{
+  e.preventDefault();
+  const v=new FormData(f),d=f.dataset;
+  run('/relations',{relation_id:Number(d.id)||null,source_id:Number(d.source),
+    target_id:Number(d.target||v.get('target_id')),type_id:Number(d.type||v.get('type_id')),
+    valid_from:Number(v.get('valid_from'))||null,valid_to:Number(v.get('valid_to'))||null,
+    description:v.get('description')},()=>{editName=null;refreshData()});
+ };
+}
 function graph(n){
+ const tools='<label class="pad">表示する話数 <input id="graphEpisode" type="number" min="1" placeholder="全期間" value="'+(graphEpisode||'')+'"></label>'+relationForm(n);
+ return tools+network(n);
+}
+function network(n){
  const rel=connections(n), peers=unique(rel.map(r=>neighbor(n,r)));
  if(!peers.length)return empty('関係は未登録です。');
  const h=Math.max(232,Math.ceil(peers.length/2)*94), y=h/2;
@@ -119,18 +152,18 @@ function graph(n){
  peers.forEach((x,i)=>{
   const right=i%2===1, amount=Math.ceil((peers.length-(i%2))/2);
   const px=right?535:85,py=h*(Math.floor(i/2)+.5)/amount;
-  const r=rel.find(t=>neighbor(n,t)===x);
-  const caption=((r.subject===n)===right?'→ ':'← ')+label(r.predicate);
+  const pair=rel.filter(t=>neighbor(n,t)===x),r=pair[0];
+  const caption=((r.subject===n)===right?'→ ':'← ')+label(r.predicate)+(pair.length>1?' ほか'+(pair.length-1)+'件':'');
   edges+='<path d="M310 '+y+' L'+px+' '+py+'" stroke="var(--sub)" fill="none"/>';
   nodes+='<text class="caption" x="'+(right?431:189)+'" y="'+((py+y)/2-7)+'">'+esc(short(caption))+'</text>'+
   '<a href="'+route(x)+'"><title>'+esc(x)+'</title><rect x="'+(px-81)+'" y="'+(py-21)+'" width="162" height="42" rx="6"/><text x="'+px+'" y="'+(py+5)+'">'+esc(short(x))+'</text></a>';
  });
  return '<div class="graph"><svg role="group" aria-label="相関図" viewBox="0 0 620 '+h+'" text-anchor="middle">'+edges+nodes+
  '<rect class="center" x="229" y="'+(y-22)+'" width="162" height="44" rx="6"/><text x="310" y="'+(y+5)+'">'+esc(short(n))+'</text></svg></div>'+
- peers.map(x=>'<details><summary>'+esc(x)+'</summary>'+rel.filter(r=>neighbor(n,r)===x).map(r=>'<p>'+link(route(r.subject),r.subject)+' → '+link(route(r.target),r.target)+'　'+esc(label(r.predicate))+'</p><p>'+esc(r.value)+'</p>').join('')+'</details>').join('');
+ peers.map(x=>'<details><summary>'+esc(x)+'</summary>'+rel.filter(r=>neighbor(n,r)===x).map(r=>'<p>'+link(route(r.subject),r.subject)+' → '+link(route(r.target),r.target)+'　'+esc(label(r.predicate))+'</p><p>'+esc(r.description)+'</p><small>'+esc(r.category)+' ・ '+(r.valid_from||'開始未指定')+' 〜 '+(r.valid_to||'終了未指定')+'</small>'+(r.subject===n?relationForm(n,r):link(path('graph',r.subject),'相手を中心に表示'))).join('')+'</details>').join('');
 }
 function graphPage(name){
- const names=unique(rows.filter(r=>records.has(r.target)).flatMap(r=>[r.subject,r.target]));
+ const names=[...records.keys()];
  const focus=names.includes(name)?name:names.sort((a,b)=>connections(b).length-connections(a).length)[0];
  if(!focus)return title('相関図')+empty('関係が登録されていません。');
  return title('相関図','<label>中心に表示　<select id="focus">'+names.map(x=>'<option '+(x===focus?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>')+
@@ -158,7 +191,7 @@ function detail(n,tab){
  if(tab==='events')body=box('作中の出来事',own.filter(event).sort((a,b)=>a.scene-b.scene||parseInt(a.lines)-parseInt(b.lines)).map(r=>'<div class="list-item"><small>'+esc(showTime(r))+'</small><b>'+esc(label(r.predicate))+'</b>　'+esc(r.value)+'</div>').join('')||empty());
  if(tab==='sources')body=box('関連する記述',source.map(r=>'<details><summary>'+esc(label(r.predicate))+' ・ '+esc(showTime(r))+'　'+esc(r.lines)+'行</summary><blockquote>'+esc(r.excerpt)+'</blockquote></details>').join('')||empty());
  if(tab==='history')body=box('変更履歴',historyList(n));
- const incoming=unique(rel.filter(r=>r.target===n).map(r=>r.subject));
+ const incoming=unique(rows.filter(r=>r.target===n).map(r=>r.subject));
  const side=box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
  return '<div class="crumb">'+link(path(section),menus[section])+' / '+esc(own[0].kind)+'</div>'+
  title(n,online?link(path('edit',n),'設定編集','btn'):'')+navTabs+
@@ -243,6 +276,7 @@ function render(){
  else html=home();
  $('view').innerHTML=html;
  if($('mode'))$('mode').onclick=()=>{cardMode=!cardMode;render()};
+ bindGraph();
  if($('focus'))$('focus').onchange=()=>location.hash=path('graph',$('focus').value);
  if($('changeIntro'))$('changeIntro').onclick=()=>{
   $('intro').innerHTML='<textarea id="introText" rows="5" maxlength="5000" aria-label="あらすじ"></textarea><button id="saveIntro">保存</button> <button class="secondary" id="cancelIntro">キャンセル</button>';

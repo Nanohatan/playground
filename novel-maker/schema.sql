@@ -26,3 +26,65 @@ CREATE TABLE IF NOT EXISTS outlines(
 
 CREATE TABLE IF NOT EXISTS project_info(
     id INTEGER PRIMARY KEY CHECK(id=1), synopsis TEXT NOT NULL);
+
+PRAGMA foreign_keys=ON;
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS entities(
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, kind TEXT NOT NULL);
+INSERT OR IGNORE INTO entities(name,kind)
+    SELECT DISTINCT subject,kind FROM facts ORDER BY subject;
+CREATE TRIGGER IF NOT EXISTS register_entity AFTER INSERT ON facts BEGIN
+    INSERT INTO entities(name,kind) VALUES(NEW.subject,NEW.kind)
+        ON CONFLICT(name) DO NOTHING;
+END;
+
+-- Keep the original evidence keys and a single copy of every attribute.
+CREATE VIEW IF NOT EXISTS attributes AS
+    SELECT s.id entity_id, w.predicate key, w.value, t.id reference_id,
+           w.scene, w.version, w.status
+    FROM wiki w JOIN entities s ON s.name=w.subject
+    LEFT JOIN entities t ON t.name=w.target;
+
+CREATE TABLE IF NOT EXISTS relation_types(
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, category TEXT NOT NULL,
+    from_attribute INTEGER NOT NULL DEFAULT 0 CHECK(from_attribute IN (0,1)));
+INSERT OR IGNORE INTO relation_types(name,category,from_attribute) VALUES
+    ('兄','家族',1),('妹','家族',1),('叔父','家族',1),('双子','家族',1),
+    ('通学先','所属',1),('領地','統治',1),('筆頭貴族','統治',1),('契約','契約',1),
+    ('所属','所属',1),('友人','友好',1),('師匠','師弟',1),('弟子','師弟',1),
+    ('信頼','感情',0),('警戒','感情',0),('敵対','敵対',0),('主君','主従',0);
+CREATE TABLE IF NOT EXISTS relationships(
+    id INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES entities(id),
+    target_id INTEGER NOT NULL REFERENCES entities(id),
+    type_id INTEGER NOT NULL REFERENCES relation_types(id),
+    description TEXT NOT NULL DEFAULT '',
+    valid_from INTEGER CHECK(typeof(valid_from) IN ('null','integer') AND valid_from>0),
+    valid_to INTEGER CHECK(typeof(valid_to) IN ('null','integer') AND valid_to>0),
+    CHECK(source_id<>target_id), CHECK(valid_from<=valid_to));
+CREATE INDEX IF NOT EXISTS outgoing ON relationships(source_id,type_id,target_id,valid_from);
+CREATE INDEX IF NOT EXISTS incoming ON relationships(target_id,type_id);
+CREATE TRIGGER IF NOT EXISTS check_relation_insert AFTER INSERT ON relationships
+WHEN EXISTS(SELECT 1 FROM relationships r WHERE r.id<>NEW.id
+    AND r.source_id=NEW.source_id AND r.target_id=NEW.target_id AND r.type_id=NEW.type_id
+    AND (NEW.valid_to IS NULL OR r.valid_from IS NULL OR r.valid_from<=NEW.valid_to)
+    AND (r.valid_to IS NULL OR NEW.valid_from IS NULL OR NEW.valid_from<=r.valid_to))
+BEGIN SELECT RAISE(ABORT,'同じ関係の期間が重複しています。'); END;
+CREATE TRIGGER IF NOT EXISTS check_relation_update AFTER UPDATE ON relationships
+WHEN EXISTS(SELECT 1 FROM relationships r WHERE r.id<>NEW.id
+    AND r.source_id=NEW.source_id AND r.target_id=NEW.target_id AND r.type_id=NEW.type_id
+    AND (NEW.valid_to IS NULL OR r.valid_from IS NULL OR r.valid_from<=NEW.valid_to)
+    AND (r.valid_to IS NULL OR NEW.valid_from IS NULL OR NEW.valid_from<=r.valid_to))
+BEGIN SELECT RAISE(ABORT,'同じ関係の期間が重複しています。'); END;
+
+-- Explicit periods replace the implicit unbounded edge for this exact triple.
+CREATE VIEW IF NOT EXISTS relation_edges AS
+    SELECT * FROM relationships
+    UNION ALL
+    SELECT NULL,a.entity_id,a.reference_id,t.id,a.value,NULL,NULL FROM attributes a
+    JOIN relation_types t ON t.name=a.key AND t.from_attribute=1
+    WHERE a.version=1 AND coalesce(a.status,'') NOT LIKE '旧稿・%'
+      AND a.entity_id<>a.reference_id AND NOT EXISTS(
+        SELECT 1 FROM relationships r WHERE r.source_id=a.entity_id
+        AND r.target_id=a.reference_id AND r.type_id=t.id);
+COMMIT;

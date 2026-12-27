@@ -29,7 +29,7 @@ def parse_context(result):
     return data
 
 
-async def fetch_context(root):
+async def fetch_context(root, episode=None):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
@@ -40,15 +40,15 @@ async def fetch_context(root):
     )
     async with stdio_client(params) as streams, ClientSession(*streams) as session:
         await session.initialize()
-        result = await session.call_tool("context", {})
+        result = await session.call_tool("context", {} if episode is None else {"episode": episode})
     data = parse_context(result)
     # The original settings and brief are already included separately.
     return {key: value for key, value in data.items() if key != "source"}
 
 
-def load_context(root):
+def load_context(root, episode=None):
     try:
-        return asyncio.run(asyncio.wait_for(fetch_context(root), timeout=30))
+        return asyncio.run(asyncio.wait_for(fetch_context(root, episode), timeout=30))
     except Exception as exc:
         detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
         raise SystemExit(
@@ -70,7 +70,7 @@ def rewrite(root, model, episode, use_outline=False):
     if use_outline:
         from outline import for_writing
         materials.append(for_writing(root, episode))
-    context = load_context(root)
+    context = load_context(root, episode)
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
     materials.append("【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
     prompt = (

@@ -112,3 +112,8 @@ dialog::backdrop{background:#17294060}
 .graph .center+text{fill:var(--panel)}
 @media(max-width:1050px){:root{--side:172px}.grid{grid-template-columns:minmax(0,1fr)}.stats>div{gap:3px;display:block}.stats dd{font-size:17px}}
 @media(max-width:760px){#menu{display:inline-flex}#top{gap:7px;padding:0 7px}#brand{max-width:33vw;width:auto;font-size:15px}#brand svg,kbd{display:none}#query{padding-right:4px;font-size:16px}#searchBox{flex:1;width:auto;min-width:0}#results{position:fixed;top:54px;left:2vw;width:96vw}nav{display:none;width:220px;box-shadow:5px 8px 22px #152a4426}nav.open{display:block}main{margin:0;padding:16px 11px 42px}.stats>div{padding:0 7px}.stats dt{font-size:12px}.stats dd{font-size:15px}.fields>div{grid-template-columns:83px 1fr;padding:10px}.section-title h1{font-size:21px}.tabs{gap:12px}.pad,#forms section{padding:12px}.row{flex-wrap:wrap}td:first-child{min-width:145px}}
+.relation-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:end;padding:12px 0}
+.relation-form label{display:grid;gap:4px;min-width:0}
+.relation-form :is(input,select,textarea){width:100%;min-width:0}
+.relation-form label:has(textarea){grid-column:1/-1}
+#graphEpisode{width:8em}

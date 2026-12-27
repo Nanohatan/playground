@@ -27,7 +27,8 @@ const html=fs.readFileSync(base+'wiki.html','utf8')
  .replace('__FORMS__',fs.readFileSync(base+'edit.html','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
  .replace('__APP__',fs.readFileSync(base+'portal/app.js','utf8'));
-const data={title:'テスト',notes:'',synopsis:'',plans:{},logs:[],drafts:[{id:'a',episode:1,body:'遠い海'}],rows:[
+const data={entities:[{id:1,name:'澪'},{id:2,name:'港'}],relation_types:[{id:1,name:'所属'}],
+ relationships:[{source_id:1,target_id:2,type_id:1,subject:'澪',target:'港',predicate:'所属',valid_to:3}],title:'テスト',notes:'',synopsis:'',plans:{},logs:[],drafts:[{id:'a',episode:1,body:'遠い海'}],rows:[
  {subject:'澪',kind:'人物',predicate:'一人称',value:'僕',version:1,scene:0},
  {subject:'澪',kind:'人物',predicate:'所属',value:'港',version:1,target:'港',scene:0},
  {subject:'港',kind:'場所',predicate:'概要',value:'灯台',version:1,scene:0}]};
@@ -62,3 +63,15 @@ if(process.argv[2]){
  for(const row of model.rows)visit('#/character/'+encodeURIComponent(row.subject));
  for(const key of ['people','world','draft','graph','history'])visit('#/'+key);
 }
+test('終了話を含み、期間外の属性参照は相関図に出さない',()=>{
+ const {visit,elements:e}=load(html.replace('<body>','<body><input id="graphEpisode">'),data);
+ visit('#/graph/澪');
+ const change=value=>e.graphEpisode.onchange({target:{value,reportValidity:()=>true}});
+ change('3');
+ assert.match(e.view.innerHTML,/<svg/);
+ change('4');
+ assert.doesNotMatch(e.view.innerHTML,/<svg/);
+ assert.match(visit('#/entry/港/summary'),/この項目を参照している設定/);
+ change('');
+ assert.match(visit('#/graph/澪'),/<svg/);
+});

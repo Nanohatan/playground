@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 import editor
+import relations
 import json
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,6 +42,7 @@ def render(db, directory=None):
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     notes = directory / "source/style.md" if directory else None
     payload = dict(title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+                   relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
                    drafts=manuscripts(db, directory))

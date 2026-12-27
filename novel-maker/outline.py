@@ -68,9 +68,9 @@ def handle(root, db, route, payload, ask):
         raise ValueError("提案の種類を確認してください。")
     from rewrite import fetch_context
 
-    context = asyncio.run(asyncio.wait_for(fetch_context(root), 30))
+    context = asyncio.run(asyncio.wait_for(fetch_context(root, episode), 30))
     inputs = {"話数": episode, "狙い": goal, "この話の採用済み案": events,
-              "設定": context["facts"], "直近の要約": context.get("summaries", [])}
+              "設定": context["facts"], "関係": context.get("relationships", []), "直近の要約": context.get("summaries", [])}
     for name in ("settings.txt", "rewrite.md"):
         path = root / "source" / name
         if path.is_file():
