@@ -1,6 +1,76 @@
 # 小説メーカー
 
-設定資料と書き出しを渡すと、Claude Code が SQLite の記録を MCP 経由で参照し、場面ごとに続きを書きます。
+作品の設定、人物関係、プロット、原稿を管理する小説制作ポータルです。ブラウザで執筆しながら Codex に相談したり、CLI から Claude Code に続きを書かせたりできます。
+
+## アーキテクチャ
+
+### Web ポータルの構成
+
+Mac では [localhost:8765](http://localhost:8765) を開きます。外出先からは Cloudflare Access で認証し、Tunnel を通って同じ Web サーバーに接続します。
+
+```mermaid
+flowchart TB
+    remote["スマホ・外出先のブラウザ"] -->|HTTPS| access["Cloudflare Access"]
+    subgraph host["Mac"]
+        tunnel["cloudflared"]
+        local["Mac のブラウザ"]
+        port["VS Code ポート転送 · 8765"]
+        tunnel --> port
+        local --> port
+        subgraph dev["Dev Container"]
+            web["wiki.py · HTTP サーバー"]
+            ui["portal/ · HTML・CSS・JavaScript"]
+            api["backend/editor.py · 操作の振り分け"]
+            services["backend/ · 設定・プロット・原稿管理"]
+            ai["Codex CLI · 相談・提案・執筆"]
+            ui -->|画面の組み立て| web
+            web -->|POST| api
+            api --> services
+            services -->|生成依頼| ai
+        end
+        subgraph files["共有ワークスペース"]
+            db[("data/story.sqlite")]
+            docs["source/・manuscript/"]
+            backups["data/backups/"]
+        end
+        port --> web
+        web -->|表示用データの取得| db
+        services -->|設定の参照・更新| db
+        services -->|資料・原稿の読み書き| docs
+        services -->|バックアップ・復元| backups
+    end
+    access -->|Cloudflare Tunnel| tunnel
+```
+
+### AI が作品を参照して執筆する経路
+
+Codex による改稿では Python が資料の取得と原稿の保存を担当します。Claude Code による連続生成では、Claude Code が `story` MCP サーバーの `context` と `submit` を呼び出します。
+
+```mermaid
+flowchart TB
+    rewrite["rewrite.py · 別稿の作成"] -->|context| read["server.py --read-only"]
+    read -->|設定・要約の取得| db[("data/story.sqlite")]
+    read -->|執筆資料の取得| source["source/"]
+    rewrite -->|取得した資料と執筆指示| codex["Codex CLI"]
+    codex -->|生成した本文| rewrite
+    rewrite -->|別稿を保存| drafts["manuscript/rewrite/episode-*.md"]
+    generate["generate.py · シーンの連続生成"] -->|シーンごとに起動| claude["Claude Code"]
+    claude -->|context・submit| story["server.py · story MCP"]
+    story -->|執筆資料の取得| source
+    story -->|本文・要約・事実の参照と登録| db
+    story -->|登録済み本文を書き出し| scenes["manuscript/scene-*.md"]
+```
+
+Web からの人物編集は Python が SQLite に直接保存します。世界設定の保存には編集用の `server.py --editor` を使います。プロット生成では、Python が読み取り専用の MCP 経由で取得した設定に、展開方針や話ごとの指示を加えて Codex に渡します。
+
+| データ | 保存先と役割 |
+| --- | --- |
+| 設定・人物関係・絶対の真実・展開方針・プロット | `data/story.sqlite` が現在開いている作品のデータを保持 |
+| Claude Code が登録したシーン | SQLite が正本。`manuscript/scene-*.md` は閲覧用の書き出し |
+| Web で編集する原稿・Codex の別稿 | `manuscript/rewrite/episode-*.md` が正本 |
+| 設定資料・執筆指示・文体指定 | `source/` から必要な資料を読み込み |
+
+`source/` と `manuscript/` の基準ディレクトリは、初期作品ではプロジェクト直下、新規作品では `data/projects/<作品ID>/` です。作品を切り替えると Web と CLI の両方に反映されます。
 
 ## 起動
 
@@ -258,3 +328,14 @@ printf '%s\n' 'https://novel.example.com' > private/tunnel-origin.txt
 「絶対の真実」→「真実を追加」で、作中の事実を一つずつ登録します。登場人物が信じていることや噂とは分けてください。初期値は「読者には伏せる」です。「明かしてよい」を選んでも全員が知っている設定にはなりません。
 
 MCP の context は通常の facts とは別に truths を返します。人物設定の提案、プロット、執筆、相談、原稿分析には伏せた内容も送り、最優先の前提として扱うようAIに指示します。生成文の矛盾やネタバレを自動で阻止する機能はありません。作者用画面・横断検索・静的HTML・DBバックアップにも含まれます。設定リセットで消去されます。
+
+## 展開方針
+
+「展開方針」→「方針を追加」でタイトルと到達点を入力します。例えば「二人の和解」「互いに過去の失敗を打ち明けられる関係になる」と書きます。種類・優先度・状態・現状・実現時期は任意です。関連人物は複数、関連する真実は1件選択できます。人物ページや真実の一覧からも関連方針に移動できます。
+
+- 作品相談と変更計画は全方針を参照します。保留・完了は参考情報です。
+- プロット、あらすじ、原稿分析は保留・完了以外の方針を参照します。実現時期は自由記述で、話数に応じて自動で切り替わりません。
+- 本文生成・冒頭の試作・執筆相談・推敲には、方針のうち「今回進めてよい範囲」「制約」と関連人物だけを送ります。両欄が空の方針や保留・完了は送りません。MCP の context では directions に入ります。採用済みのあらすじや原稿など、別の資料に書いた情報はそのまま渡ります。
+- 「今回進めてよい範囲」に「今回は相手の腕を認めるまで」、制約に「まだ仲直りしない」と書くと、変更するまで毎回その条件を使います。「絶対の真実」の非開示指定は方針より優先されます。読者に明かすときは真実側の設定も切り替えてください。
+
+展開方針は作品別に保存され、DBバックアップと静的HTMLにも含まれます。設定リセット時には消去されます。AIは方針を自動更新しません。
