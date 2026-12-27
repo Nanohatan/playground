@@ -6,7 +6,7 @@ import uuid
 from backend import analysis
 from backend import manuscripts
 from backend import project
-from backend import relations
+from backend import relations, truths
 
 
 def materials(root, db, include_text):
@@ -47,7 +47,11 @@ def materials(root, db, include_text):
             add("原稿",f"第{ep}話",path.read_text(),draft=name)
         for number,body in db.execute("SELECT id,body FROM scenes WHERE id>0 ORDER BY id"):
             add("原稿",f"シーン {number}",body,draft=f"scene-{number}")
-    stamp=hashlib.sha256(json.dumps([project.identifier(db),sources],sort_keys=True).encode()).hexdigest()
+    state = [project.identifier(db), sources]
+    canon = truths.canon(db)
+    if canon:
+        state.append(canon)
+    stamp=hashlib.sha256(json.dumps(state,sort_keys=True).encode()).hexdigest()
     return stamp,sources,dict(facts=facts,relationships=edges)
 
 

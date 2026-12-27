@@ -354,3 +354,18 @@ test('コンセプトアートを人物別に絞り込み、タグを編集で�
  await e.artForm.onsubmit({preventDefault(){}});
  assert.deepEqual(sent,{id:'a',revision:1,title:'二人の旅',tags:[3]});
 });
+test('絶対の真実は伏せる設定で追加し、公開可への編集時には版を送る',async()=>{
+ const item={id:'abc',revision:2,statement:'鍵は一本',secret:true};
+ const {visit,elements:e,win}=load(html,{...data,truths:[item]});
+ assert.match(visit('#/truths'),/鍵は一本/);
+ e.truthDialog.showModal=()=>{};
+ win.editTruth();
+ assert.equal(e.truthSecret.value,'yes');
+ win.editTruth(item);
+ e.truthSecret.value='no';
+ let sent;
+ win.fetch=async(url,{body})=>{sent={url,...JSON.parse(body)};return {ok:false,json:async()=>({error:'更新済み'})}};
+ await e.truthForm.onsubmit({preventDefault(){}});
+ assert.deepEqual(sent,{url:'/truths/save',...item,secret:false});
+ assert.equal(e.truthError.textContent,'更新済み');
+});

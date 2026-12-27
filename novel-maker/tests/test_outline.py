@@ -39,6 +39,8 @@ class OutlineTest(unittest.TestCase):
         self.assertEqual(self.request("load")["events"], [self.event])
 
     def test_suggestions(self):
+        with self.db:
+            editor.action(self.root,self.db,"/truths/save",{"statement":"鍵は一本しかない"})
         for name in ("book.txt", "style.md"):
             (self.root / "source" / name).write_text("除外する文章")
         context = {"facts": ["設定A"], "last": "除外する文章", "summaries": ["要約A"]}
@@ -48,7 +50,7 @@ class OutlineTest(unittest.TestCase):
             ) as ask:
                 self.assertEqual(len(self.request("suggest", mode=mode)["events"]), n)
                 prompt = ask.call_args.args[0]
-                for word in ("設定A", "要約A", "再会", "扉が閉まる"):
+                for word in ("鍵は一本しかない", "設定A", "要約A", "再会", "扉が閉まる"):
                     self.assertIn(word, prompt)
                 self.assertNotIn("除外する文章", prompt)
                 self.assertEqual(self.request("load")["revision"], 0)

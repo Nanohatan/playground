@@ -65,6 +65,30 @@ class BackupTest(unittest.TestCase):
         self.assertFalse(artwork.catalog(self.db))
         self.assertFalse(self.db.execute("SELECT * FROM art_tags").fetchone())
 
+    def test_truths(self):
+        from backend import truths, consultation
+        def save(**fields):
+            with self.db:
+                return editor.action(self.root,self.db,"/truths/save",fields)
+        stamp = consultation.materials(self.root,self.db,False)[0]
+        key = save(statement=" 鍵は一本 ")["id"]
+        self.assertNotEqual(stamp,consultation.materials(self.root,self.db,False)[0])
+        self.assertEqual(truths.canon(self.db),[dict(statement="鍵は一本",secret=True)])
+        self.assertEqual(self.value(),"私")
+        with self.assertRaises(ValueError):
+            save(statement="鍵は一本")
+        saved=self.request("manual")["saved"]
+        save(id=key,revision=1,statement="鍵は二本",secret=False)
+        with self.assertRaises(ValueError):
+            save(id=key,revision=1,statement="鍵は三本")
+        with self.db:
+            editor.action(self.root,self.db,"/truths/delete",dict(id=key,revision=2))
+        self.assertEqual(truths.read(self.db),[])
+        self.request("restore",name=saved)
+        self.assertEqual(truths.canon(self.db),[dict(statement="鍵は一本",secret=True)])
+        self.request("reset")
+        self.assertFalse(truths.read(self.db))
+
     def test_restore(self):
         manual = self.request('manual')['saved']
         self.request('reset')

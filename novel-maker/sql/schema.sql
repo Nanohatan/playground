@@ -115,3 +115,11 @@ CREATE TABLE IF NOT EXISTS art_tags(
     entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
     PRIMARY KEY(art_id,entity_id));
 CREATE INDEX IF NOT EXISTS tagged_person ON art_tags(entity_id);
+
+-- Author-only canon is independent of scene observations and AI edits.
+CREATE TABLE IF NOT EXISTS truths(
+    id TEXT PRIMARY KEY,
+    statement TEXT NOT NULL UNIQUE CHECK(length(statement) BETWEEN 1 AND 2000),
+    secret INTEGER NOT NULL DEFAULT 1 CHECK(secret IN (0,1)),
+    revision INTEGER NOT NULL DEFAULT 1
+);

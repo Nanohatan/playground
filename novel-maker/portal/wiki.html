@@ -81,13 +81,22 @@
 </dialog>
 <dialog id="refDialog">
 <div class="row"><h2>参照資料と人物情報</h2><button class="secondary" id="doneRefs">閉じる</button></div>
-<p>チェックした資料を相談・推敲に使います。引用箇所と質問は常に送ります。</p>
+<p>チェックした資料を相談・推敲に使います。引用箇所・質問・「絶対の真実」は常に送ります。</p>
 <div id="refBasics"></div>
 <details id="pastPanel"><summary>過去の原稿</summary><div id="pastChoices"></div></details>
 <label>人物・世界設定を検索<input type="search" id="findRef" placeholder="名前、呼び名、設定名"></label>
 <div class="refGrid"><div id="refNames"></div><section id="refCard"></section></div>
 <small>人物・世界設定は送信時にMCPから取得します。選んだ項目に関わる相手の名前と関係も含みます。会話は再読み込みで消えます。</small>
 </dialog>
+<dialog id="truthDialog" aria-labelledby="truthHeading">
+<form id="truthForm">
+<h2 id="truthHeading">真実を追加</h2>
+<label>作中で必ず成り立つ事実<textarea id="truthText" rows="5" required maxlength="2000" placeholder="例　塔の鐘が鳴った時点で、扉は内側から施錠されていた。"></textarea></label>
+<label>本文での扱い<select id="truthSecret"><option value="yes">読者には伏せる</option><option value="no">明かしてよい</option></select></label>
+<p>どちらを選んでも、登場人物がこの事実を知っているとは限りません。</p>
+<output id="truthError" role="alert"></output>
+<div class="bar"><button type="submit">保存</button><button type="button" class="secondary" id="truthCancel">キャンセル</button><button type="button" class="secondary" id="truthDelete">削除</button></div>
+</form></dialog>
 <dialog id="artDialog" aria-labelledby="artHeading">
 <form id="artForm">
 <div class="row"><h2 id="artHeading">コンセプトアート</h2><button type="button" class="secondary" id="artClose">閉じる</button></div>
@@ -117,7 +126,7 @@
 <div class="bar"><button type="button" id="usePortrait">外見欄に反映</button><button type="button" class="secondary" id="appendPortrait">外見欄に追記</button></div></div>
 </details>
 <article><button type="button" class="secondary" id="suggestProfile">空欄の設定をAIに提案してもらう</button>
-<p>提案時のみ、人物名・入力済みの基本情報と話し方・登録済みの人物設定と世界設定をCodexに送ります。</p>
+<p>提案時のみ、人物名・入力済みの基本情報と話し方・登録済みの人物設定・世界設定・絶対の真実をCodexに送ります。</p>
 <output role="status" id="profileStatus"></output><div id="profileIdeas"></div></article>
 <div id="personInputs"></div>
 <div class="personFooter">
@@ -164,7 +173,7 @@
 <label>保存日時<select id="snapshots"></select></label>
 <div class="bar"><button id="restoreDb" class="secondary">選択したDBを復元</button>
 <button id="resetDb" class="secondary">初期設定に戻す</button></div>
-<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、コンセプトアートとタグを削除します。、原稿・プロット・あらすじは残します。</p>
+<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、絶対の真実・コンセプトアートとタグを削除します。原稿・プロット・あらすじは残します。</p>
 <h3>完全リセット</h3>
 <p>以前の資料や原稿を引き継がず、空の作品から始めます。元の作品は自動バックアップから戻せます。</p>
 <label>新しい作品名<input id="freshTitle" maxlength="150" placeholder="作品名を入力"></label>

@@ -258,3 +258,13 @@ button.trashAction{color:var(--removed)}
 #artName,#artSearch{width:100%}
 #artMessage{display:block;color:var(--sub);margin:6px 0}
 #artDelete{color:var(--removed)}
+
+.truthItem{border-left:4px solid var(--removed)}
+.truthItem.selected{outline:2px solid var(--blue)}
+.truthItem strong,#truthDelete,#truthError{color:var(--removed)}
+.truthItem .row{flex-wrap:wrap}
+.truthItem button,#truthDelete{margin-left:auto}
+.truthItem p{white-space:pre-wrap;margin-top:8px;font-size:16px}
+#truthDialog{width:min(94vw,580px)}
+#truthText,#truthSecret{display:block;width:100%;margin:6px 0}
+#truthDialog p{font-size:14px;color:var(--sub)}
