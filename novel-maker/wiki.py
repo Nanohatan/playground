@@ -44,7 +44,7 @@ def render(db, directory=None):
     plans = {str(r["episode"]): json.loads(r["plan"]) for r in db.execute("SELECT * FROM outlines")}
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     notes = directory / "source/style.md" if directory else None
-    payload = dict(cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+    payload = dict(editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",

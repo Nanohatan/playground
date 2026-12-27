@@ -50,6 +50,18 @@
 <div class="refGrid"><div id="refNames"></div><section id="refCard"></section></div>
 <small>人物・世界設定は送信時にMCPから取得します。選んだ項目に関わる相手の名前と関係も含みます。会話は再読み込みで消えます。</small>
 </dialog>
+<dialog id="personEditor" aria-labelledby="personHeading">
+<h2 id="personHeading"></h2>
+<p>変更した項目だけを保存します。AIには送信しません。</p>
+<form id="personForm">
+<div id="personInputs"></div>
+<div class="personFooter">
+<output id="personMessage" role="status"></output>
+<div class="bar"><button id="savePerson" type="submit">変更を保存</button>
+<button id="cancelPerson" type="button" class="secondary">キャンセル</button></div>
+</div>
+</form>
+</dialog>
 <dialog id="newDraft"><h2>新しい原稿</h2>
 <label>話数<input id="draftNumber" type="number" min="1" max="9999"></label>
 <label>題名（任意）<input id="draftName" maxlength="150"></label>

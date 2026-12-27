@@ -116,7 +116,27 @@ def propose(db, instruction):
             "before": [{k: r[k] for k in fields} if r else None for r in before]}
 
 
+def edit_character(db, payload):
+    name, values = payload.get("name"), payload.get("values")
+    if not isinstance(name, str) or not isinstance(values, dict):
+        raise ValueError("人物名と編集内容を確認してください。")
+    token, rows = snapshot(db)
+    if token != payload.get("token"):
+        raise ValueError("設定が更新されました。入力内容を控え、ページを再読み込みしてください。")
+    own = {r["predicate"]: r for r in rows if r["subject"] == name and r["kind"] == "人物"}
+    if not own:
+        raise ValueError("登録済みの人物を選んでください。")
+    changes = []
+    for key, value in values.items():
+        old = own.get(key, {})
+        target = None if (old.get("status") or "").startswith("旧稿・") else old.get("target")
+        changes.append(dict(subject=name, kind="人物", predicate=key, value=value, target=target))
+    return {"count": commit(db, token, changes)}
+
+
 def action(root, db, route, payload):
+    if route == "/character/save":
+        return edit_character(db, payload)
     if route.startswith("/draft/"):
         import manuscripts
         return manuscripts.handle(root, db, route, payload, ask)

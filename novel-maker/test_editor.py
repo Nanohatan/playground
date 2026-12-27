@@ -63,3 +63,18 @@ class EditorTests(unittest.TestCase):
             editor.propose(self.db, "名前を追加")
         self.assertNotIn("サンプル原文", ask.call_args.args[0])
         self.assertNotIn("澪", ask.call_args.args[0])
+
+    def test_direct_person_edit(self):
+        payload = dict(name="澪", token=editor.snapshot(self.db)[0],
+                       values={"一人称":"僕","二人称":"君","口調":"丁寧"})
+        with patch("editor.ask", side_effect=AssertionError), self.db:
+            self.assertEqual(editor.action(self.root,self.db,"/character/save",payload),{"count":3})
+        token, rows = editor.snapshot(self.db)
+        self.assertEqual({r["predicate"]:r["value"] for r in rows},payload["values"])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM edit_log").fetchone()[0],4)
+        with self.assertRaises(ValueError), self.db:
+            editor.action(self.root,self.db,"/character/save",payload)
+        for invalid in (dict(name="未登録"),dict(values={"一人称":" " })):
+            with self.assertRaises(ValueError), self.db:
+                editor.action(self.root,self.db,"/character/save",dict(payload,token=token)|invalid)
+        self.assertEqual(editor.snapshot(self.db)[0],token)

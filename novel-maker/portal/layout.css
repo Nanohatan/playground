@@ -185,3 +185,13 @@ dialog::backdrop{background:#17294060}
 #messages small{display:block;margin-bottom:8px}
 #consult .pad{max-height:55%;overflow:auto}
 @media(max-width:600px){.refGrid{grid-template-columns:1fr}#refNames{max-height:14vh}}
+#personEditor{width:min(740px,95vw);max-height:90dvh;overflow:auto;padding-bottom:0}
+#personInputs h3{margin-top:16px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.personGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.personGrid label{margin-top:10px;font-weight:600}
+.personGrid textarea{margin-top:4px}
+.personGrid .wide{grid-column:1/-1}
+.personFooter{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);margin-top:14px;padding:8px 0}
+.personFooter .bar{margin:4px 0}
+#personMessage{font-size:14px}
+@media(max-width:600px){.personGrid{grid-template-columns:1fr}}

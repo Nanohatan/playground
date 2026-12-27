@@ -196,3 +196,22 @@ test('プロフィールの閲覧と参照登録を区別し、話数で関係�
  e.question.value='相談';e.question.oninput();await e.sendQuestion.onclick();
  assert.deepEqual(sent.references.names,['澪']);
 });
+test('話し方の直接編集は一人称を先頭に表示し、変更分だけを送る',async()=>{
+ const {visit,elements:e,win}=load(html,{...data,editToken:'token'});
+ assert.match(visit('#/character/澪/voice'),/直接編集/);
+ e.personEditor.showModal=()=>{};
+ win.editPerson('澪','voice');
+ const first=e.personInputs.children[1].children[0];
+ assert.equal(first.children[0].textContent,'一人称');
+ assert.equal(first.children[1].value,'僕');
+ first.children[1].value='私';
+ let request;
+ win.fetch=async(url,{body})=>{
+  request={url,...JSON.parse(body)};
+  return {ok:false,json:async()=>({error:'更新を検出'})};
+ };
+ await e.personForm.onsubmit({preventDefault(){}});
+ assert.deepEqual(request,{url:'/character/save',name:'澪',token:'token',values:{一人称:'私'}});
+ assert.equal(e.personMessage.textContent,'更新を検出');
+ assert.equal(first.children[1].value,'私');
+});

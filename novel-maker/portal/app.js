@@ -197,7 +197,8 @@ function detail(n,tab){
  const incoming=unique(rows.filter(r=>r.target===n).map(r=>r.subject));
  const side=box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
  return '<div class="crumb">'+link(path(section),menus[section])+' / '+esc(own[0].kind)+'</div>'+
- title(n,online?link(path('edit',n),'設定編集','btn'):'')+navTabs+
+ title(n,online?(isPerson?'<div class="bar">'+link(path('edit',n),'AIで設定編集','btn secondary')+
+ '<button id="editPerson">直接編集</button></div>':link(path('edit',n),'設定編集','btn')):'')+navTabs+
  grid(body,side+(incoming.length?box('この項目を参照している設定',incoming.map(x=>listItem(route(x),x)).join('')):''));
 }
 function draftPage(id){
@@ -281,6 +282,7 @@ function render(){
  else html=home();
  $('view').innerHTML=html;
  bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
+ if($('editPerson'))$('editPerson').onclick=()=>editPerson(arg,tab);
  if($('mode'))$('mode').onclick=()=>{cardMode=!cardMode;render()};
  bindGraph();
  if($('focus'))$('focus').onchange=()=>location.hash=path('graph',$('focus').value);
@@ -451,4 +453,64 @@ async function checkCli(test){
   status.textContent='確認時刻 '+new Date().toLocaleTimeString('ja-JP');
  }catch(err){status.textContent=err.message}
  finally{$('cliRefresh').disabled=false;$('cliTest').disabled=!$('modelReply')}
+}
+
+function editPerson(name,tab){
+ const modal=$('personEditor'),inputs=$('personInputs'),msg=$('personMessage');
+ const own=new Map(facts(name).map(r=>[r.predicate,r]));
+ const existing=(a,b)=>own.has(a)?a:own.has(b)?b:a;
+ const voice=['一人称','二人称',existing('口調','話し方'),'語尾','台詞例'];
+ const basic=['概要',existing('基本性格','性格'),existing('外見','容姿'),'呼び名','所属','身分','役職','価値観'];
+ const extra=[...own.keys()].filter(k=>!voice.includes(k)&&!basic.includes(k));
+ const fields=[],token=model.editToken;
+ $('personHeading').textContent=name+' の設定編集';
+ inputs.replaceChildren();msg.textContent='';
+ function group(title,keys){
+  if(!keys.length)return;
+  show(inputs,'h3',title);
+  const grid=show(inputs,'div','');grid.className='personGrid';
+  for(const key of keys){
+   const row=own.get(key),old=legacy(row||{}),initial=row&&!old?row.value:'';
+   const item=show(grid,'label','');
+   show(item,'span',label(key)+(old?'（旧稿のみ）':''));
+   const field=show(item,'textarea','');
+   field.value=initial;field.maxLength=3000;
+   field.rows=['概要','基本性格','性格','台詞例','外見','容姿'].includes(key)||initial.length>40?4:2;
+   if(field.rows===4)item.className='wide';
+   field.placeholder=old?'新しく入力すると確定設定になります':'未登録';
+   if(row?.target&&!old)show(item,'small','参照先を維持　'+row.target);
+   fields.push({key,field,initial});
+  }
+ }
+ if(tab==='voice')group('話し方',voice);
+ group('基本情報',basic);
+ if(tab!=='voice')group('話し方',voice);
+ group('その他の設定',extra);
+ const changed=()=>fields.filter(f=>f.field.value.trim()!==f.initial.trim());
+ let saving=false;
+ const cancel=()=>{
+  if(!saving&&(!changed().length||confirm('入力した変更を破棄しますか？')))modal.close();
+ };
+ $('cancelPerson').onclick=cancel;
+ modal.oncancel=e=>{e.preventDefault();cancel()};
+ $('personForm').onsubmit=async e=>{
+  e.preventDefault();
+  if(saving)return;
+  const edits=changed();
+  if(!edits.length){msg.textContent='変更された項目はありません。';return}
+  const blank=edits.find(f=>!f.field.value.trim());
+  if(blank){msg.textContent=label(blank.key)+' は空欄にできません。';blank.field.focus();return}
+  const values=Object.fromEntries(edits.map(f=>[f.key,f.field.value.trim()]));
+  saving=true;$('savePerson').disabled=true;msg.textContent='保存中…';
+  for(const f of fields)f.field.readOnly=true;
+  try{
+   await portalRequest('/character/save',{name,token,values});
+   modal.close();editName=null;await refreshData();
+  }catch(error){msg.textContent=error.message}
+  finally{
+   saving=false;$('savePerson').disabled=false;
+   for(const f of fields)f.field.readOnly=false;
+  }
+ };
+ modal.showModal();modal.scrollTop=0;fields[0].field.focus();
 }
