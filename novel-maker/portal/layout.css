@@ -117,3 +117,8 @@ dialog::backdrop{background:#17294060}
 .relation-form :is(input,select,textarea){width:100%;min-width:0}
 .relation-form label:has(textarea){grid-column:1/-1}
 #graphEpisode{width:8em}
+#settings{max-height:92vh;overflow:auto}
+#backups{margin:16px 0;padding:12px 0;border-block:1px solid var(--line)}
+#backups p,#backupStatus{font-size:14px;line-height:1.6}
+#snapshots{width:100%;margin-top:5px}
+#resetDb{color:var(--text);border-color:#cb6767}

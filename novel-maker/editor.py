@@ -115,6 +115,9 @@ def propose(db, instruction):
 
 
 def action(root, db, route, payload):
+    if route.startswith("/backup/"):
+        import backups
+        return backups.action(root, db, route[len("/backup/"):], payload)
     if route == "/relations":
         import relations
         if not isinstance(payload, dict) or set(payload) != {

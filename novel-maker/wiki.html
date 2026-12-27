@@ -16,7 +16,7 @@
 <input id="query" placeholder="作品内を検索" aria-label="作品内を検索" autocomplete="off" role="combobox" aria-controls="results" aria-expanded="false" aria-autocomplete="list">
 <kbd>/</kbd><div id="results" role="listbox" hidden></div>
 </div>
-<button id="preferences" aria-label="表示設定" aria-haspopup="dialog"></button>
+<button id="preferences" aria-label="設定" aria-haspopup="dialog"></button>
 </header>
 <nav id="navigation" aria-label="作品メニュー"></nav>
 <main>
@@ -25,10 +25,20 @@
 <output id="status" aria-live="polite"></output>
 </main>
 <dialog id="settings">
-<h2>表示設定</h2>
+<h2>設定</h2>
 <label>配色<select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option><option value="system">端末に合わせる</option></select></label>
 <label><input id="legacy" type="checkbox"> 旧稿の参考情報を表示</label>
 <label><input id="serif" type="checkbox"> 原稿本文を明朝体で表示</label>
+<section id="backups" hidden>
+<h3>作品DBのバックアップ</h3>
+<p>保存先は data/backups です。原稿ファイル・元資料・文体ファイルは対象外です。</p>
+<button id="backupNow">バックアップを作成</button>
+<label>保存日時<select id="snapshots"></select></label>
+<div class="bar"><button id="restoreDb" class="secondary">選択したDBを復元</button>
+<button id="resetDb" class="secondary">設定をリセット</button></div>
+<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、原稿・プロット・あらすじは残します。</p>
+<output id="backupStatus" role="status"></output>
+</section>
 <div class="bar"><button id="forget" class="secondary">閲覧履歴を消去</button><button onclick="this.closest('dialog').close()">閉じる</button></div>
 </dialog>
 <script type="application/json" id="payload">__DATA__</script>

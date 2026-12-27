@@ -109,7 +109,9 @@ function fields(items){
  (legacy(r)?' <span class="pill">旧稿</span>':'')+(r.target&&records.has(r.target)?'<br>'+link(route(r.target),r.target+' ↗'):'')+'</dd></div>').join('')+'</dl>':empty();
 }
 let graphEpisode=null;
+const personal=r=>['家族','友好','師弟','感情','敵対','主従'].includes(r.category);
 const connections=n=>model.relationships.filter(r=>records.has(r.subject)&&records.has(r.target)
+ &&(!person(n)||(person(r.subject)&&person(r.target)&&personal(r)))
  &&(r.subject===n||r.target===n)&&(!graphEpisode||((!r.valid_from||r.valid_from<=graphEpisode)
  &&(!r.valid_to||graphEpisode<=r.valid_to))));
 const neighbor=(n,r)=>r.subject===n?r.target:r.subject;
@@ -117,8 +119,8 @@ function relationForm(n,r){
  if(!online)return '';
  const source=model.entities.find(x=>x.name===n);
  const options=items=>items.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
- const fields=r?'':'<label>相手<select required name="target_id">'+options(model.entities.filter(x=>x!==source&&records.has(x.name)))+'</select></label>'+
-  '<label>関係<select required name="type_id">'+options(model.relation_types)+'</select></label>';
+ const fields=r?'':'<label>相手<select required name="target_id">'+options(model.entities.filter(x=>x!==source&&records.has(x.name)&&(!person(n)||person(x.name))))+'</select></label>'+
+  '<label>関係<select required name="type_id">'+options(person(n)?model.relation_types.filter(personal):model.relation_types)+'</select></label>';
  return '<details><summary>'+(r?'期間・説明を編集':'関係を追加')+'</summary><form class="relation-form" data-source="'+source.id+'" data-target="'+(r?.target_id||'')+'" data-type="'+(r?.type_id||'')+'" data-id="'+(r?.id||'')+'">'+
  fields+'<label>開始話<input name="valid_from" type="number" min="1" placeholder="指定なし" value="'+(r?.valid_from||'')+'"></label>'+
  '<label>終了話（含む）<input name="valid_to" type="number" min="1" placeholder="指定なし" value="'+(r?.valid_to||'')+'"></label>'+
@@ -152,22 +154,23 @@ function network(n){
  peers.forEach((x,i)=>{
   const right=i%2===1, amount=Math.ceil((peers.length-(i%2))/2);
   const px=right?535:85,py=h*(Math.floor(i/2)+.5)/amount;
-  const pair=rel.filter(t=>neighbor(n,t)===x),r=pair[0];
-  const caption=((r.subject===n)===right?'→ ':'← ')+label(r.predicate)+(pair.length>1?' ほか'+(pair.length-1)+'件':'');
+  const pair=rel.filter(t=>neighbor(n,t)===x);
+  const captions=unique(pair.map(t=>((t.subject===n)===right?'→ ':'← ')+label(t.predicate)));
+  const caption=captions.join(' ').length<=11?captions.join(' '):captions[0]+' ほか'+(captions.length-1)+'件';
   edges+='<path d="M310 '+y+' L'+px+' '+py+'" stroke="var(--sub)" fill="none"/>';
   nodes+='<text class="caption" x="'+(right?431:189)+'" y="'+((py+y)/2-7)+'">'+esc(short(caption))+'</text>'+
   '<a href="'+route(x)+'"><title>'+esc(x)+'</title><rect x="'+(px-81)+'" y="'+(py-21)+'" width="162" height="42" rx="6"/><text x="'+px+'" y="'+(py+5)+'">'+esc(short(x))+'</text></a>';
  });
  return '<div class="graph"><svg role="group" aria-label="相関図" viewBox="0 0 620 '+h+'" text-anchor="middle">'+edges+nodes+
  '<rect class="center" x="229" y="'+(y-22)+'" width="162" height="44" rx="6"/><text x="310" y="'+(y+5)+'">'+esc(short(n))+'</text></svg></div>'+
- peers.map(x=>'<details><summary>'+esc(x)+'</summary>'+rel.filter(r=>neighbor(n,r)===x).map(r=>'<p>'+link(route(r.subject),r.subject)+' → '+link(route(r.target),r.target)+'　'+esc(label(r.predicate))+'</p><p>'+esc(r.description)+'</p><small>'+esc(r.category)+' ・ '+(r.valid_from||'開始未指定')+' 〜 '+(r.valid_to||'終了未指定')+'</small>'+(r.subject===n?relationForm(n,r):link(path('graph',r.subject),'相手を中心に表示'))).join('')+'</details>').join('');
+ peers.map(x=>'<details><summary>'+esc(x)+'</summary>'+rel.filter(r=>neighbor(n,r)===x).map(r=>'<p>'+link(route(r.subject),r.subject)+' → '+link(route(r.target),r.target)+'　'+esc(label(r.predicate))+'</p><p>'+esc(r.description)+'</p><small>'+esc(r.category)+' ・ '+(r.valid_from||'開始未指定')+' 〜 '+(r.valid_to||'終了未指定')+'</small>'+(r.subject===n?relationForm(n,r):link(person(n)?path('graph',r.subject):route(r.subject),'相手を表示'))).join('')+'</details>').join('');
 }
 function graphPage(name){
- const names=[...records.keys()];
+ const names=[...people];
  const focus=names.includes(name)?name:names.sort((a,b)=>connections(b).length-connections(a).length)[0];
  if(!focus)return title('相関図')+empty('関係が登録されていません。');
  return title('相関図','<label>中心に表示　<select id="focus">'+names.map(x=>'<option '+(x===focus?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>')+
- grid(box(focus,graph(focus)),box('関連する設定',listItem(route(focus),focus,'詳細を開く')+unique(connections(focus).map(r=>neighbor(focus,r))).map(x=>listItem(path('graph',x),x,'中心に表示')).join('')));
+ grid(box(focus,graph(focus)),box('関係人物',listItem(route(focus),focus,'詳細を開く')+unique(connections(focus).map(r=>neighbor(focus,r))).map(x=>listItem(path('graph',x),x,'中心に表示')).join('')));
 }
 function detail(n,tab){
  const own=facts(n), isPerson=person(n),rel=connections(n);
@@ -192,7 +195,7 @@ function detail(n,tab){
  if(tab==='sources')body=box('関連する記述',source.map(r=>'<details><summary>'+esc(label(r.predicate))+' ・ '+esc(showTime(r))+'　'+esc(r.lines)+'行</summary><blockquote>'+esc(r.excerpt)+'</blockquote></details>').join('')||empty());
  if(tab==='history')body=box('変更履歴',historyList(n));
  const incoming=unique(rows.filter(r=>r.target===n).map(r=>r.subject));
- const side=box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
+ const side=box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
  return '<div class="crumb">'+link(path(section),menus[section])+' / '+esc(own[0].kind)+'</div>'+
  title(n,online?link(path('edit',n),'設定編集','btn'):'')+navTabs+
  grid(body,side+(incoming.length?box('この項目を参照している設定',incoming.map(x=>listItem(route(x),x)).join('')):''));
@@ -308,7 +311,11 @@ async function refreshData(){
 $('brand').innerHTML=icon('book')+'<span>'+esc(model.title)+'</span>';
 $('magnifier').innerHTML=icon('search');
 $('preferences').innerHTML=icon('settings');
-$('preferences').onclick=()=>$('settings').showModal();
+$('backups').hidden=!online;
+$('preferences').onclick=()=>{
+ $('settings').showModal();
+ if(online)manageBackup('list');
+};
 $('menu').innerHTML=icon('menu');
 $('menu').onclick=()=>toggleMenu(!$('navigation').classList.contains('open'));
 $('navigation').onclick=()=>toggleMenu(false);
@@ -328,3 +335,48 @@ for(const id of ['legacy','serif']){
 $('notes').value=model.notes;$('notes').oninput=()=>styleDirty=true;
 window.onhashchange=()=>{render();window.scrollTo(0,0)};
 indexData();render();
+
+function snapshotLabel(file){
+ const [day,time,reason]=file.split('-');
+ const stamp=day.slice(0,4)+'-'+day.slice(4,6)+'-'+day.slice(6)+'T'+time.slice(0,2)+':'+time.slice(2,4)+':'+time.slice(4,6)+'Z';
+ return new Date(stamp).toLocaleString('ja-JP')+' ・ '+({'reset.sqlite':'リセット前','restore.sqlite':'復元前','manual.sqlite':'手動'})[reason];
+}
+async function backupRequest(action,body={}){
+ const response=await fetch('/backup/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1'},body:JSON.stringify(body)});
+ const result=await response.json();
+ if(!response.ok)throw Error(result.error||'バックアップ機能を利用するにはサーバーを再起動してください。');
+ return result;
+}
+let backupBusy=false;
+async function manageBackup(action){
+ if(backupBusy)return;
+ const list=$('snapshots'),status=$('backupStatus');
+ const replace=action==='reset'||action==='restore';
+ if(replace){
+  if(dirty||styleDirty||proposal){status.textContent='未保存のプロット、文体、設定案を先に確認してください。';return}
+  const message=action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
+   snapshotLabel(list.value)+' のDBに戻します。DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
+  if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
+ }
+ backupBusy=true;
+ status.textContent='処理中です…';
+ for(const id of ['backupNow','restoreDb','resetDb','snapshots'])$(id).disabled=true;
+ try{
+  if(replace){
+   await backupRequest(action,{confirm:action,name:list.value});
+   put('recent',[]);location.reload();return;
+  }
+  if(action==='manual')await backupRequest(action);
+  const {files,canReset}=await backupRequest('list');
+  list.replaceChildren();
+  for(const name of files)show(list,'option',snapshotLabel(name)).value=name;
+  if(!files.length)show(list,'option','バックアップはありません');
+  list.disabled=$('restoreDb').disabled=!files.length;
+  $('resetDb').disabled=!canReset;
+  status.textContent=(action==='manual'?'保存しました。':'')+(!canReset?'初期データがないためリセットできません。':'');
+ }catch(e){status.textContent=e.message+' 設定を開き直して再確認してください。'}
+ finally{backupBusy=false;$('backupNow').disabled=false}
+}
+$('backupNow').onclick=()=>manageBackup('manual');
+$('resetDb').onclick=()=>manageBackup('reset');
+$('restoreDb').onclick=()=>manageBackup('restore');
