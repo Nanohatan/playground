@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 import editor
+import project
 import relations
 import json
 import sqlite3
@@ -33,6 +34,8 @@ def manuscripts(db, directory):
 
 def render(db, directory=None):
     db.row_factory = sqlite3.Row
+    if directory:
+        directory = project.files(directory, db)
     title = db.execute("SELECT title FROM work LIMIT 1").fetchone()
     rows = db.execute("SELECT * FROM wiki ORDER BY scene,subject,predicate")
     logs = [dict(date=r["edited_at"].replace(" ", "T")+"Z",
@@ -41,7 +44,7 @@ def render(db, directory=None):
     plans = {str(r["episode"]): json.loads(r["plan"]) for r in db.execute("SELECT * FROM outlines")}
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     notes = directory / "source/style.md" if directory else None
-    payload = dict(title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+    payload = dict(projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
@@ -88,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
             with sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
+                if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):
+                    raise ValueError("作品が切り替わりました。ページを再読み込みしてください。")
                 result = editor.action(root, db, self.path, body)
             code = 200
         except json.JSONDecodeError:
@@ -109,7 +114,7 @@ if __name__ == "__main__":
     with sqlite3.connect(data / "story.sqlite") as db:
         db.executescript((root / "schema.sql").read_text())
         seed = data / "seed.json"
-        if seed.exists() and not db.execute("SELECT 1 FROM scenes").fetchone():
+        if seed.exists() and not project.identifier(db) and not db.execute("SELECT 1 FROM scenes").fetchone():
             db.execute("CREATE TEMP TABLE seed(payload TEXT)")
             db.execute("INSERT INTO seed VALUES (?)", (seed.read_text(),))
             db.executescript((root / "import.sql").read_text())

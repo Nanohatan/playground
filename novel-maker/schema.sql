@@ -88,3 +88,7 @@ CREATE VIEW IF NOT EXISTS relation_edges AS
         SELECT 1 FROM relationships r WHERE r.source_id=a.entity_id
         AND r.target_id=a.reference_id AND r.type_id=t.id);
 COMMIT;
+
+-- No row means the original project, including its existing file locations.
+CREATE TABLE IF NOT EXISTS active_project(
+    id INTEGER PRIMARY KEY CHECK(id=1), folder TEXT NOT NULL);

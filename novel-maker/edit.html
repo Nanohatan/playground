@@ -6,6 +6,20 @@
 <div id="planner" hidden>
 <label for="goal">この話の目的</label>
 <textarea id="goal" rows="3" maxlength="2000" placeholder="例　初対面の二人が互いの素性を知らないまま、ひとつだけ秘密を共有する。"></textarea>
+<article id="trial">
+<h2>執筆前の試作</h2>
+<p>話の目的と現在のプロット、作品のあらすじ、設定・執筆指示を Codex に送ります。試作は原稿や設定に保存されません。</p>
+<button id="trialSummary">あらすじを箇条書きで生成</button>
+<label for="trialLines">この話のあらすじ案（1行に1項目・編集可）</label>
+<textarea id="trialLines" rows="6" placeholder="・最初の場面を直接入力して、試し書きから始めることもできます。"></textarea>
+<label for="trialStyle">今回だけの文体指定（任意）</label>
+<textarea id="trialStyle" rows="2" maxlength="1000" placeholder="例　三人称。視点を主人公に固定し、やや硬めの文章で。"></textarea>
+<p>先頭の1項目を冒頭の場面として、保存済みの文体設定と今回の指定を使います。</p>
+<button id="trialOpening">冒頭を試し書き（約400〜600字）</button>
+<output id="trialStatus" role="status"></output>
+<div id="trialResults"></div>
+<small>試作はこの画面だけに残ります。話の読み込み直しやページの更新で消えます。</small>
+</article>
 <h2>現在のプロット</h2><div id="timeline"></div>
 <div class="bar"><button id="manual" class="sub">＋ 展開を追加</button><button id="savePlan">この話を保存</button></div>
 <small id="command"></small>

@@ -28,7 +28,7 @@ const menus={home:'ホーム',people:'登場人物',world:'世界設定',graph:'
 const tabs={summary:'概要',voice:'話し方',relations:'人物関係',events:'作中の出来事',sources:'出典',history:'変更履歴'};
 const rename={'基本性格':'性格','小ネタ':'補足情報','作中の動向':'作中の出来事','作中の記録':'関連する記述','過去の記録':'変更履歴','未確認':'未登録'};
 const label=k=>Object.hasOwn(rename,k)?rename[k]:k;
-const key='novel:'+model.title+':';
+const key='novel:'+(model.projectId||model.title)+':';
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(key+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem(key+k,JSON.stringify(v))}catch{}};
 let rows,records,people,world,searchIndex,section,editName,cardMode=false;
@@ -90,7 +90,7 @@ function home(){
  const progress='<section class="box"><div class="row"><h2>作業の続き　 第'+num+'話</h2>'+link(path('plot',num),'プロットを開く','btn')+'</div>'+
  (plan?'<div class="pad"><b>'+esc(plan.goal||'目的は未登録')+'</b><ol>'+plan.events.map(e=>'<li>'+esc(e.title)+'</li>').join('')+'</ol></div>':empty('この話のプロットはまだありません。'))+
  (current?listItem(path('draft',current.id),'最新稿を読む　'+current.id,date(current.date)):'')+'</section>';
- return title(model.title)+grid(summary+progress+box('最近変更された設定',historyList(null,3)),
+ return title(model.title,online&&!records.size?link(path('edit'),'＋ 最初の設定を追加','btn'):'')+grid(summary+progress+box('最近変更された設定',historyList(null,3)),
  box('最近閲覧したページ',history.slice(0,6).map(r=>listItem(r.url,r.title,r.section)).join('')||empty('閲覧したページがここに表示されます。'))+
  box('制作メニュー',listItem(path('people'),'登場人物を確認',people.length+'人')+listItem(path('draft'),'原稿を開く',latest.size+'話 ・ '+model.drafts.length+'稿')+listItem(path('style'),'文体を設定')));
 }
@@ -339,10 +339,10 @@ indexData();render();
 function snapshotLabel(file){
  const [day,time,reason]=file.split('-');
  const stamp=day.slice(0,4)+'-'+day.slice(4,6)+'-'+day.slice(6)+'T'+time.slice(0,2)+':'+time.slice(2,4)+':'+time.slice(4,6)+'Z';
- return new Date(stamp).toLocaleString('ja-JP')+' ・ '+({'reset.sqlite':'リセット前','restore.sqlite':'復元前','manual.sqlite':'手動'})[reason];
+ return new Date(stamp).toLocaleString('ja-JP')+' ・ '+({'fresh.sqlite':'完全リセット前','reset.sqlite':'リセット前','restore.sqlite':'復元前','manual.sqlite':'手動'})[reason];
 }
 async function backupRequest(action,body={}){
- const response=await fetch('/backup/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1'},body:JSON.stringify(body)});
+ const response=await fetch('/backup/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'バックアップ機能を利用するにはサーバーを再起動してください。');
  return result;
@@ -351,20 +351,22 @@ let backupBusy=false;
 async function manageBackup(action){
  if(backupBusy)return;
  const list=$('snapshots'),status=$('backupStatus');
- const replace=action==='reset'||action==='restore';
+ const fresh=action==='fresh',title=$('freshTitle').value.trim();
+ if(fresh&&!title){status.textContent='新しい作品名を入力してください。';$('freshTitle').focus();return}
+ const replace=fresh||action==='reset'||action==='restore';
  if(replace){
   if(dirty||styleDirty||proposal){status.textContent='未保存のプロット、文体、設定案を先に確認してください。';return}
-  const message=action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
+  const message=fresh?'「'+model.title+'」から空の新作「'+title+'」に切り替えます。設定・原稿・プロット・文体は引き継ぎません。':action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
    snapshotLabel(list.value)+' のDBに戻します。DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
   if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
  }
  backupBusy=true;
  status.textContent='処理中です…';
- for(const id of ['backupNow','restoreDb','resetDb','snapshots'])$(id).disabled=true;
+ for(const id of ['backupNow','freshDb','restoreDb','resetDb','snapshots'])$(id).disabled=true;
  try{
   if(replace){
-   await backupRequest(action,{confirm:action,name:list.value});
-   put('recent',[]);location.reload();return;
+   await backupRequest(action,{confirm:action,name:list.value,title});
+   history.replaceState(null,'','/#/home');location.reload();return;
   }
   if(action==='manual')await backupRequest(action);
   const {files,canReset}=await backupRequest('list');
@@ -373,10 +375,12 @@ async function manageBackup(action){
   if(!files.length)show(list,'option','バックアップはありません');
   list.disabled=$('restoreDb').disabled=!files.length;
   $('resetDb').disabled=!canReset;
-  status.textContent=(action==='manual'?'保存しました。':'')+(!canReset?'初期データがないためリセットできません。':'');
+  status.textContent=(action==='manual'?'保存しました。':'')+(!canReset?'この作品には戻せる初期設定がありません。':'');
  }catch(e){status.textContent=e.message+' 設定を開き直して再確認してください。'}
- finally{backupBusy=false;$('backupNow').disabled=false}
+ finally{backupBusy=false;$('backupNow').disabled=$('freshDb').disabled=false}
 }
 $('backupNow').onclick=()=>manageBackup('manual');
 $('resetDb').onclick=()=>manageBackup('reset');
 $('restoreDb').onclick=()=>manageBackup('restore');
+
+$('freshDb').onclick=()=>manageBackup('fresh');

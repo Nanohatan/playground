@@ -40,6 +40,8 @@ function loadPlan(){
  if(dirty&&!confirm('未保存の編集を破棄して読み込みますか？'))return;
  const n=Number($('episode').value);
  run('/outline/load',{episode:n},data=>{
+  $('trialLines').value=$('trialStyle').value=$('trialStatus').textContent='';
+  $('trialResults').replaceChildren();
   episode=n;put('episode',n);events=data.events;revision=data.revision;dirty=false;
   $('heading').textContent='第'+episode+'話';$('goal').value=data.goal;
   $('state').textContent=revision?'保存済み':'新規';
@@ -78,14 +80,14 @@ $('file').onchange=async()=>{
 };
 function show(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
 function value(r){return r?r.value+(r.target?'　→ '+r.target:''):'未登録'}
-async function run(path,body,done){
+async function run(path,body,done,status=$('status')){
  const controls=document.querySelectorAll('#forms textarea,#forms button,#forms input,#saveIntro');controls.forEach(e=>e.disabled=true);
- $('status').textContent='処理中です…';
+ status.textContent='処理中です…';
  try{
- const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1'},body:JSON.stringify(body)});
+ const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
  const data=await response.json();if(!response.ok)throw Error(data.error);
- $('status').textContent='';done(data);
- }catch(e){$('status').textContent=e.message}
+ status.textContent='';done(data);
+ }catch(e){status.textContent=e.message}
  finally{controls.forEach(e=>e.disabled=false)}
 }
 $('propose').onclick=()=>{reset();run('/propose',{text:$('request').value},p=>{
@@ -104,3 +106,24 @@ $('analyze').onclick=()=>run('/style',{text:$('sample').value},d=>{
  $('notes').value=d.notes;styleDirty=true;$('status').textContent='分析結果を確認し、必要な箇所を編集してください。まだ保存されていません。';
 });
 $('save').onclick=()=>run('/style-save',{text:$('notes').value},()=>{styleDirty=false;$('status').textContent='文体の指定を更新しました。'});
+
+$('trialSummary').onclick=()=>{
+ const lines=$('trialLines');
+ if(lines.value.trim()&&!confirm('現在のあらすじ案を新しい提案で置き換えますか？'))return;
+ run('/outline/preview',{...plan(),mode:'summary'},data=>{
+  lines.value=data.items.map(item=>'・'+item).join('\n');
+  $('trialStatus').textContent='先頭の場面を確認し、必要に応じて書き換えてください。';
+ },$('trialStatus'));
+};
+$('trialOpening').onclick=()=>{
+ const opening=$('trialLines').value.trim().split('\n')[0].replace(/^(?:[-*・•]|\d+[.、)．])\s*/,'').trim();
+ const style=$('trialStyle').value.trim(),status=$('trialStatus');
+ if(!opening){status.textContent='先にあらすじを生成するか、冒頭の場面を入力してください。';return}
+ run('/outline/preview',{episode,goal:$('goal').value,events:[],mode:'opening',opening,style},data=>{
+  const box=$('trialResults'),card=show(box,'article','');
+  show(card,'h3','試し書き '+box.children.length+'　'+Array.from(data.text).length+'字');
+  show(card,'small',opening+'\n'+(style||'登録済みの文体・執筆指示を使用'));
+  show(card,'p',data.text);
+  card.scrollIntoView({block:'nearest'});
+ },status);
+};

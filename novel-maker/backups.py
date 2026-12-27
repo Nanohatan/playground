@@ -3,13 +3,15 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 import json
+import project
+import uuid
 import os
 import re
 import sqlite3
 import tempfile
 
 BASE = Path(__file__).resolve().parent
-NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore)\.sqlite")
+NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore|fresh)\.sqlite")
 SETTINGS = ("entities", "relation_types", "facts", "evidence", "relationships", "edit_log")
 TABLES = ("work", "project_info", "outlines", "scenes") + SETTINGS
 
@@ -80,8 +82,8 @@ def action(root, db, operation, payload):
     folder = data / "backups"
     seed = data / "seed.json"
     if operation == "list":
-        return dict(files=listing(folder), canReset=seed.is_file())
-    if operation not in ("manual", "reset", "restore"):
+        return dict(files=listing(folder), canReset=seed.is_file() and not project.identifier(db))
+    if operation not in ("manual", "reset", "restore", "fresh"):
         raise ValueError("操作を確認してください。")
     if operation != "manual" and payload.get("confirm") != operation:
         raise ValueError("操作の確認が必要です。")
@@ -90,13 +92,27 @@ def action(root, db, operation, payload):
         db.execute("BEGIN IMMEDIATE")
         if operation == "manual":
             return {"saved": snapshot(data, operation)}
+        if operation == "fresh":
+            title = payload.get("title")
+            if not isinstance(title, str) or not 1 <= len(title.strip()) <= 150:
+                raise ValueError("新しい作品名を1〜150文字で入力してください。")
+            saved = snapshot(data, operation)
+            with closing(sqlite3.connect(":memory:")) as empty:
+                empty.executescript((BASE / "schema.sql").read_text())
+                replace(db, empty, TABLES)
+            db.execute("INSERT INTO work VALUES(?)", (title.strip(),))
+            db.execute("INSERT OR REPLACE INTO active_project VALUES(1,?)", (uuid.uuid4().hex,))
+            files = project.files(root, db)
+            (files / "source").mkdir(parents=True)
+            (files / "manuscript").mkdir()
+            return {"saved": saved}
         if operation == "restore":
             name = payload.get("name")
             if name not in listing(folder):
                 raise ValueError("指定したバックアップが見つかりません。")
             uri = (folder / name).resolve().as_uri() + "?mode=ro"
         else:
-            if not seed.is_file():
+            if project.identifier(db) or not seed.is_file():
                 raise ValueError("初期設定がありません。")
             uri = ":memory:"
         with closing(sqlite3.connect(uri, uri=True)) as source:
@@ -106,4 +122,9 @@ def action(root, db, operation, payload):
                 raise ValueError("バックアップが破損しています。")
             saved = snapshot(data, operation)
             replace(db, source, SETTINGS if operation == "reset" else TABLES)
+            if operation == "restore":
+                key = project.identifier(source)
+                db.execute("DELETE FROM active_project")
+                if key:
+                    db.execute("INSERT INTO active_project VALUES(1,?)", (key,))
         return {"saved": saved}

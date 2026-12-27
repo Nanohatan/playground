@@ -1,5 +1,6 @@
 """Run one Codex rewrite in the Dev Container without changing previous drafts."""
 import argparse
+import project
 import asyncio
 import json
 import sys
@@ -58,12 +59,15 @@ def load_context(root, episode=None):
 
 
 def rewrite(root, model, episode, use_outline=False):
-    source = root / "source"
+    directory = project.files(root)
+    source = directory / "source"
     files = [source / "settings.txt", source / "rewrite.md"]
     if (source / "style.md").is_file():
         files.append(source / "style.md")
     materials = []
     for path in files:
+        if directory != root and not path.is_file():
+            continue
         if not path.is_file() or not path.stat().st_size:
             raise SystemExit(f"資料がありません {path}")
         materials.append(f"【{path.name}】\n{path.read_text(encoding='utf-8')}")
@@ -71,6 +75,8 @@ def rewrite(root, model, episode, use_outline=False):
         from outline import for_writing
         materials.append(for_writing(root, episode))
     context = load_context(root, episode)
+    if directory != root and not materials and not context["facts"]:
+        raise SystemExit("先に新作の設定を登録してください。")
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
     materials.append("【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
     prompt = (
@@ -97,7 +103,7 @@ def rewrite(root, model, episode, use_outline=False):
         draft = result.read_text().strip()
     if not draft.startswith("#") or "\n" not in draft:
         raise SystemExit(f"原稿を保存できませんでした。{draft[:160]}")
-    folder = root / "manuscript/rewrite"
+    folder = directory / "manuscript/rewrite"
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
     path = folder / f"episode-{episode:03}-{stamp}.md"

@@ -6,11 +6,12 @@ const base = __dirname+'/../';
 function load(html,model) {
   const elements={};
   class Element{
-    constructor(){this.classList={toggle(){},contains(){return false}};this.value='';this.innerHTML='';this.textContent=''}
+    constructor(){this.children=[];this.classList={toggle(){},contains(){return false}};this.value='';this.innerHTML='';this.textContent=''}
     setAttribute(k,v){this[k]=v}
     removeAttribute(k){delete this[k]}
-    replaceChildren(){}
-    append(){}
+    replaceChildren(){this.children=[]}
+    append(child){this.children.push(child)}
+    scrollIntoView(){}
     focus(){}
   }
   for(const m of html.matchAll(/ id="([\w-]+)"/g))elements[m[1]]=new Element();
@@ -21,7 +22,7 @@ function load(html,model) {
   win.window=win;
   vm.runInNewContext(html.split('<script>')[1].split('</script>')[0],win);
   function visit(url){win.location.hash=url;win.onhashchange();return elements.view.innerHTML}
-  return {elements,visit};
+  return {elements,visit,win};
 }
 const html=fs.readFileSync(base+'wiki.html','utf8')
  .replace('__FORMS__',fs.readFileSync(base+'edit.html','utf8'))
@@ -87,4 +88,32 @@ test('人物相関図と追加フォームは人物間の関係に限定する',
   assert.doesNotMatch(view,/所属|港/);
  }
  assert.match(visit('#/entry/港/relations'),/所属/);
+});
+test('空の新作はホームから最初の設定を登録できる',()=>{
+ const {visit,elements}=load(html,{...data,title:'新作',projectId:'a'.repeat(32),rows:[],entities:[],relationships:[],drafts:[]});
+ assert.match(visit('#/home'),/最初の設定を追加/);
+ visit('#/edit');
+ assert.equal(elements.edit.hidden,false);
+ assert.equal(elements.request.value,'');
+ assert.doesNotMatch(visit('#/graph'),/港|澪/);
+});
+test('あらすじの編集後は冒頭だけで文体を比較できる',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ visit('#/plot');await tick();
+ const sent=[];
+ win.fetch=async(url,{body})=>{
+  sent.push(JSON.parse(body));
+  return {ok:true,json:async()=>({items:['出発','到着','帰還'],text:'朝だった。'})};
+ };
+ e.trialSummary.onclick();await tick();
+ assert.equal(e.trialLines.value,'・出発\n・到着\n・帰還');
+ e.trialLines.value='・夜明け\n・帰還';
+ for(const style of ['一人称','三人称']){
+  e.trialStyle.value=style;e.trialOpening.onclick();await tick();
+  assert.equal(sent.at(-1).opening,'夜明け');
+  assert.equal(sent.at(-1).style,style);
+  assert.ok(!JSON.stringify(sent.at(-1)).includes('帰還'));
+ }
+ assert.equal(e.trialResults.children.length,2);
 });

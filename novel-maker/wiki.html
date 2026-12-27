@@ -35,8 +35,12 @@
 <button id="backupNow">バックアップを作成</button>
 <label>保存日時<select id="snapshots"></select></label>
 <div class="bar"><button id="restoreDb" class="secondary">選択したDBを復元</button>
-<button id="resetDb" class="secondary">設定をリセット</button></div>
+<button id="resetDb" class="secondary">初期設定に戻す</button></div>
 <p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、原稿・プロット・あらすじは残します。</p>
+<h3>完全リセット</h3>
+<p>以前の資料や原稿を引き継がず、空の作品から始めます。元の作品は自動バックアップから戻せます。</p>
+<label>新しい作品名<input id="freshTitle" maxlength="150" placeholder="作品名を入力"></label>
+<button id="freshDb" class="secondary">完全リセットして新作を始める</button>
 <output id="backupStatus" role="status"></output>
 </section>
 <div class="bar"><button id="forget" class="secondary">閲覧履歴を消去</button><button onclick="this.closest('dialog').close()">閉じる</button></div>

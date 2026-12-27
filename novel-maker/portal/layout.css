@@ -122,3 +122,10 @@ dialog::backdrop{background:#17294060}
 #backups p,#backupStatus{font-size:14px;line-height:1.6}
 #snapshots{width:100%;margin-top:5px}
 #resetDb{color:var(--text);border-color:#cb6767}
+
+#freshTitle{width:100%;margin:5px 0 12px}
+#freshDb{color:var(--removed);border-color:currentColor}
+#trial{margin-block:16px}
+#trialStatus{display:block;margin-block:8px}
+#trialResults p{white-space:pre-wrap;line-height:1.9;max-width:46em}
+#trialResults small{white-space:pre-wrap;overflow-wrap:anywhere}

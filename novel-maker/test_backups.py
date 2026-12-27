@@ -68,3 +68,42 @@ class BackupTest(unittest.TestCase):
         with self.assertRaises(sqlite3.Error):
             self.request('restore',name=name)
         self.assertEqual(self.value(),'私')
+
+    def test_fresh_project(self):
+        import project
+        import wiki
+        old = self.root/'manuscript/rewrite/episode-001.md'
+        old.parent.mkdir(parents=True)
+        old.write_text('前作原稿')
+        (self.root/'source').mkdir()
+        (self.root/'source/style.md').write_text('旧文体')
+        with self.assertRaises(ValueError):
+            self.request('fresh', title=' ')
+        saved = self.request('fresh', title='新作')['saved']
+        self.db.executescript((editor.BASE/'schema.sql').read_text())
+        for table in backups.TABLES:
+            if table not in ('work','relation_types'):
+                self.assertEqual(self.db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
+        self.assertEqual(self.db.execute('SELECT title FROM work').fetchone()[0],'新作')
+        self.assertFalse(self.request('list')['canReset'])
+        with self.assertRaises(ValueError):
+            self.request('reset')
+        folder = project.files(self.root)
+        self.assertNotEqual(folder,self.root)
+        editor.action(self.root,self.db,'/style-save',{'text':'新文体'})
+        page = wiki.render(self.db,self.root)
+        self.assertNotIn('前作原稿',page)
+        self.assertNotIn('旧文体',page)
+        self.assertIn('新文体',page)
+        with self.db:
+            editor.commit(self.db,editor.snapshot(self.db)[0],[
+                dict(subject='新人物',kind='人物',predicate='概要',value='旅人',target=None)])
+        self.assertEqual(self.value(),'旅人')
+        current = self.request('manual')['saved']
+        self.request('restore',name=saved)
+        self.assertEqual(self.value(),'私')
+        self.assertIn('前作原稿',wiki.render(self.db,self.root))
+        self.assertEqual(project.files(self.root),self.root)
+        self.request('restore',name=current)
+        self.assertEqual(project.files(self.root),folder)
+        self.assertEqual(self.value(),'旅人')

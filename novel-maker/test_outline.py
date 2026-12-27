@@ -56,3 +56,32 @@ class OutlineTest(unittest.TestCase):
         for bad in ({"episode": -1}, {"events": [{}]}, {"events": [self.event]*51}):
             with self.assertRaises(ValueError):
                 self.request("save", **bad)
+
+    def test_preview(self):
+        before = self.db.total_changes
+        source = self.root / "source"
+        (source/"style.md").write_text("短文主体")
+        (source/"old.txt").write_text("旧稿の本文")
+        context = {"facts":["人物設定"], "relationships":["師弟"], "last":"原稿の末尾"}
+        items = ["鍵を返す","駅へ向かう","友人に会う"]
+        with patch("rewrite.fetch_context",return_value=context) as fetch, patch(
+                "editor.ask",side_effect=[json.dumps(items),"扉が鳴った。"]) as ask:
+            self.assertEqual(self.request("preview",mode="summary",events=[])["items"],items)
+            fetch.assert_called_once_with(self.root,1)
+            first = ask.call_args.args[0]
+            self.assertIn("再会",first)
+            self.assertNotIn("短文主体",first)
+            result = self.request("preview",mode="opening",opening="窓を開ける",style="三人称")
+            self.assertEqual(result["text"],"扉が鳴った。")
+            second = ask.call_args.args[0]
+            for word in ("短文主体","窓を開ける","三人称","師弟","人物設定"):
+                self.assertIn(word,second)
+            for word in ("旧稿の本文","原稿の末尾","澪が鍵を返す","駅へ向かう"):
+                self.assertNotIn(word,second)
+        self.assertEqual(self.db.total_changes,before)
+        self.assertFalse((self.root/"manuscript").exists())
+
+    def test_empty_preview(self):
+        for args in [dict(mode="opening",opening=" "),dict(mode="summary",goal="",events=[])]:
+            with self.assertRaises(ValueError):
+                self.request("preview",**args)

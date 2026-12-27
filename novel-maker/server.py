@@ -1,5 +1,6 @@
 import os
 import relations
+import project
 import sqlite3
 import sys
 from pathlib import Path
@@ -37,8 +38,8 @@ def connect():
     return db
 
 
-def sources():
-    files = [root / "source" / name for name in ("settings.txt", "rewrite.md", "style.md")]
+def sources(db):
+    files = [project.files(root, db) / "source" / name for name in ("settings.txt", "rewrite.md", "style.md")]
     return "\n\n".join(f"【{p.name}】\n{p.read_text()}" for p in files if p.is_file())
 
 
@@ -47,7 +48,7 @@ def context(subject: str = "", episode: int | None = None) -> dict[str, Any]:
     """設定資料、直近の本文、要約、最新の事実を取得。episodeは関係の有効期間だけを絞り込む。省略時は全期間。"""
     with connect() as db:
         scenes = db.execute("SELECT * FROM scenes ORDER BY id DESC LIMIT 5").fetchall()
-        return dict(source=sources(), revision=scenes[0]["id"] if scenes else -1,
+        return dict(source=sources(db), revision=scenes[0]["id"] if scenes else -1,
                     last=scenes[0]["body"] if scenes else "",
                     summaries=[s["summary"] for s in reversed(scenes)],
                     relationships=relations.read(db, subject, episode),
@@ -55,8 +56,8 @@ def context(subject: str = "", episode: int | None = None) -> dict[str, Any]:
 
 
 def export():
-    folder = root / "manuscript"
-    folder.mkdir(exist_ok=True)
+    folder = project.files(root) / "manuscript"
+    folder.mkdir(parents=True, exist_ok=True)
     with connect() as db:
         for row in db.execute("SELECT * FROM scenes WHERE id>0"):
             path = folder / f'scene-{row["id"]:03}.md'
@@ -76,7 +77,7 @@ def submit(revision: int, summary: str, facts: list[Fact], body: str = "") -> in
         raise ValueError("要約・事実が必須。本文は初回のみ空にしてください")
     number = revision + 1
     export()
-    if (root / f"manuscript/scene-{number:03}.md").exists():
+    if (project.files(root) / f"manuscript/scene-{number:03}.md").exists():
         raise ValueError("同名の原稿があります")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")

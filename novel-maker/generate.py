@@ -10,7 +10,7 @@ parser.add_argument("count", type=int, nargs="?", default=1, choices=range(1, 11
 args = parser.parse_args()
 os.chdir(Path(__file__).resolve().parent)
 export()
-if not context()["source"].strip():
+if not context()["source"].strip() and not context()["facts"]:
     raise SystemExit("source に設定資料を用意してください")
 for _ in range(args.count + int(context()["revision"] == -1)):
     rev = context()["revision"]

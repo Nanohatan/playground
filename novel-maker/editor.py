@@ -1,6 +1,7 @@
 """Local authoring actions. Only explicitly confirmed changes reach SQLite."""
 import asyncio
 import hashlib
+import project
 import json
 import os
 import subprocess
@@ -16,7 +17,7 @@ def snapshot(db):
     rows = [dict(row) for row in db.execute(
         "SELECT * FROM wiki WHERE version=1 ORDER BY subject,predicate"
     )]
-    token = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    token = hashlib.sha256(json.dumps([project.identifier(db), rows], sort_keys=True).encode()).hexdigest()
     return token, rows
 
 
@@ -100,7 +101,7 @@ def propose(db, instruction):
     fields = ("subject", "kind", "predicate", "value", "target")
     active = [{k: r[k] for k in fields} for r in rows if not (r["status"] or "").startswith("旧稿・")]
     answer = ask(
-        "ツールを使わず設定編集案をJSON配列だけで返す。各要素は既存データと同じ5キー。"
+        "ツールを使わず設定編集案をJSON配列だけで返す。各要素にはsubject（正式名）、kind（分類）、predicate（属性名）、value（設定内容）、targetの5キーを必ず含める。"
         "subjectとpredicateが同じなら更新、違えば追加。既存の名称・分類を守る。"
         "kindは人物・場所・世界・物・事件・伏線。targetは関係先の正式名またはnull。"
         "変更しない項目は出さない。指定のない設定や展開を作らない。不明なら空配列。"
@@ -139,8 +140,8 @@ def action(root, db, route, payload):
         return {"ok": True}
     text = payload.get("text", "").strip()
     if route == "/style-save":
-        path = root / "source/style.md"
-        path.parent.mkdir(exist_ok=True)
+        path = project.files(root, db) / "source/style.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
         if len(text) > 3000:
             raise ValueError("文体メモは3000文字以内にしてください。")
         if text:
