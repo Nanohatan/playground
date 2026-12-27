@@ -1,0 +1,70 @@
+<nav aria-label="章内目次"><a href="#lesson1">8-1　三つの状態を区別する</a>
+<a href="#lesson2">8-2　差分を作り、修復する</a></nav>
+<section>
+<p>Ansible では「このパスにあるファイル」を管理した。コンテナを三つ作ったとき、次回の実行でどれが二番目か、何を手掛かりに見つければよいだろう。</p>
+<aside><b>実行環境</b>　VM｜lab-c で第7章の Docker を使用。下の公式 Debian / Ubuntu 手順で OpenTofu を導入し、tofu version と sudo tofu version が通ることを確認する。この章の sudo は教材専用 VM の Docker ソケットに接続するために使う。</aside>
+<p><a href="https://opentofu.org/docs/intro/install/deb/">参考資料　OpenTofu のインストール ↗</a></p>
+<h3 id="lesson1">8-1　三つの状態を区別する</h3>
+<p>構成ファイルには作りたいものを書く。State は構成上のアドレスと実物の ID の対応を保存する。Provider は Docker API などを通じて実物を読み書きする。plan はこの三つを照らし合わせて変更案を出す。</p>
+<pre>mkdir -p ~/tofu-lab
+cd ~/tofu-lab
+cat &gt; main.tf &lt;&lt;'HCL'
+terraform {
+  required_providers {
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "4.3.0"
+    }
+  }
+}
+provider "docker" {}
+resource "docker_network" "net" {
+  for_each = toset(["front", "back"])
+  name     = "course-${each.key}"
+}
+resource "docker_volume" "data" {
+  name = "course-data"
+}
+resource "docker_image" "base" {
+  name         = "alpine:3.20"
+  keep_locally = true
+}
+resource "docker_container" "node" {
+  count   = 3
+  name    = "course-node-${count.index}"
+  image   = docker_image.base.image_id
+  command = ["sleep", "86400"]
+  networks_advanced {
+    name = docker_network.net[count.index == 2 ? "back" : "front"].name
+  }
+  volumes {
+    volume_name    = docker_volume.data.name
+    container_path = "/data"
+  }
+}
+HCL
+sudo tofu init
+sudo tofu validate
+sudo tofu plan</pre>
+<aside><b>予想</b>　コンテナより先にネットワークを定義した行を末尾に移すと、作成順も逆転する？</aside>
+<details><summary>依存関係</summary>
+<p>リソースの参照から依存グラフが作られる。ファイル内の順番を変えても、コンテナが参照しているネットワークやボリュームは先に必要になる。三つのコンテナはボリュームを共有するため、ネットワークを分けてもファイルは共有される。</p>
+</details>
+<h3 id="lesson2">8-2　差分を作り、修復する</h3>
+<p>計画が教材用の新規リソースだけであることを確認し、apply の確認で yes を入力する。既存の同名リソースや別の変更が見えたら中止する。</p>
+<pre>sudo tofu apply
+sudo tofu state list
+sudo tofu plan
+sudo docker inspect course-node-1 --format '{{.Id}}'</pre>
+<p>次はこの実験で作ったコンテナ一つだけを削除する。通常の plan は実物を読み直すので、構成ファイルを編集しなくても差分が現れる。</p>
+<pre>sudo docker rm -f course-node-1
+sudo tofu plan
+sudo tofu apply
+sudo docker inspect course-node-1 --format '{{.Id}}'
+sudo tofu plan</pre>
+<details><summary>合格条件</summary>
+<p>削除直後は通常 1 件の追加。再作成後は名前が同じで ID が変わり、最後は No changes になる。State を消すと ID の対応を失う。既存の実物を自動で全て再発見できるとは限らない。</p>
+</details>
+<aside><b>課題</b>　count を 2 に変えて plan だけ実行し、削除予定の添字を確認する。最後は元に戻し、不要なら sudo tofu destroy で対象を確認して教材用リソースを破棄する。ボリュームのデータも消える。State は秘密を含むことがあるため Git に入れない。</aside>
+<p><a href="https://search.opentofu.org/provider/kreuzwerker/docker/v4.3.0">参考資料　Docker Provider ↗</a></p>
+</section>

@@ -1,0 +1,59 @@
+<nav aria-label="章内目次"><a href="#lesson1">4-1　接続先と処理を分ける</a>
+<a href="#lesson2">4-2　同じ操作を二回行う</a>
+<a href="#lesson3">4-3　意図的にずれを作る</a></nav>
+<section>
+<p>設定ファイルの内容を毎回追記すると、実行回数だけ行が増える。望む内容を先に決めて、現状と異なるときだけ変更する方法を試す。</p>
+<aside><b>実行環境</b>　Mac｜lab-a と lab-c を起動しておく。以降、Mac で教材を作るときは ~/infra-course を使う。</aside>
+<h3 id="lesson1">4-1　接続先と処理を分ける</h3>
+<p>Inventory は対象の一覧、Playbook は対象に順に適用する処理、Module はファイルの配置などを実行する部品だ。Lima が生成した SSH 設定を使えば鍵の置き場所を手で転記せずに済む。</p>
+<pre>brew install ansible
+cd ~/infra-course
+limactl show-ssh --format=config lab-a &gt; ssh.conf
+limactl show-ssh --format=config lab-c &gt;&gt; ssh.conf
+grep '^Host ' ssh.conf
+cat &gt; hosts.ini &lt;&lt;'INI'
+[lab]
+lima-lab-a
+lima-lab-c
+INI
+export ANSIBLE_SSH_ARGS="-F $PWD/ssh.conf"
+ansible -i hosts.ini lab -m ping</pre>
+<details><summary>接続の確認</summary>
+<p>両方が pong を返せば SSH とリモートの Python が使える。Host の名前が異なる場合は hosts.ini を表示に合わせる。再起動でポートが変わったら ssh.conf を作り直す。新しいターミナルでは export も再実行する。</p>
+</details>
+<h3 id="lesson2">4-2　同じ操作を二回行う</h3>
+<p>状態 x に処理 f を適用して f(f(x)) = f(x) となる性質を冪等性と呼ぶ。ここでは管理対象のファイルとパッケージに限定して調べる。実行ログの時刻まで同じになる必要はない。</p>
+<aside><b>予想</b>　初回に git が入っているマシンと入っていないマシンでは、changed の数はどう違う？</aside>
+<pre>cat &gt; site.yml &lt;&lt;'YAML'
+- hosts: lab
+  become: true
+  tasks:
+    - name: Ensure tools are installed
+      ansible.builtin.apt:
+        name: [git, g++, cmake, strace]
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+    - name: Record managed settings
+      ansible.builtin.template:
+        src: lab.conf.j2
+        dest: /etc/infra-lab.conf
+        mode: '0644'
+YAML
+echo 'node={{ inventory_hostname }}' &gt; lab.conf.j2
+ansible-playbook -i hosts.ini site.yml
+ansible-playbook -i hosts.ini site.yml</pre>
+<details><summary>見比べる行</summary>
+<p>PLAY RECAP の failed=0 を確認する。初回の changed は既存パッケージやキャッシュにも左右される。続けて実行すると通常は両方とも changed=0。テンプレートの変数は各ホスト名に置き換わる。</p>
+</details>
+<h3 id="lesson3">4-3　意図的にずれを作る</h3>
+<pre>limactl shell --workdir=/ lab-a -- sudo sh -c 'echo manual &gt; /etc/infra-lab.conf'
+ansible-playbook -i hosts.ini site.yml --check --diff
+ansible-playbook -i hosts.ini site.yml
+ansible-playbook -i hosts.ini site.yml --check</pre>
+<details><summary>修復を確かめる</summary>
+<p>最初の差分は lab-a の manual から node=lima-lab-a への変更。check は予行演習なので次の通常実行で初めて修復される。最後は差分なし。check に対応しないモジュールもあり、秘密情報を含む設定には diff を使わない。</p>
+</details>
+<aside><b>課題</b>　設定を読むサービスがある場合は、変更時に notify で Handler を予約すれば再起動をまとめられる。共通の tasks、templates、handlers を別の環境でも再利用する単位が Role だ。発展として、設定変更時だけ debug を出す Handler を加えてみよう。</aside>
+<p><a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html">参考資料　Ansible の check と diff ↗</a></p>
+</section>

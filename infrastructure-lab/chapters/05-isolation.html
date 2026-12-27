@@ -1,0 +1,78 @@
+<nav aria-label="章内目次"><a href="#lesson1">5-1　chroot とファイルの起点</a>
+<a href="#lesson2">5-2　PID と UTS</a>
+<a href="#lesson3">5-3　Mount と Network</a>
+<a href="#lesson4">5-4　User と Capabilities</a>
+<a href="#lesson5">5-5　cgroups v2 と seccomp</a>
+<a href="#lesson6">5-6　OverlayFS の差分</a></nav>
+<section>
+<p>コンテナの中で PID 1 が見えても、別のカーネルが起動したとは限らない。見える対象、使える資源、許される操作をそれぞれ変えてみよう。</p>
+<aside><b>実行環境</b>　VM｜Mac から limactl shell --workdir=/ lab-c を実行して入り、cd ~ でホームへ移動する。第5〜9章はこの教材専用 VM の Bash で行う。sudo は VM 内だけで使う。</aside>
+<h3 id="lesson1">5-1　chroot とファイルの起点</h3>
+<p>絶対パスを解決するときの起点を変える。新しいルートに実行ファイルを置いても、動的リンカーがなければ起動できないことがある。今回は静的リンク版の BusyBox を使う。</p>
+<pre>sudo apt-get install -y busybox-static libcap2-bin
+work=$(mktemp -d)
+mkdir "$work/root"
+cp "$(command -v busybox)" "$work/root/"
+sudo chroot "$work/root" /busybox ls /</pre>
+<details><summary>見えるもの</summary>
+<p>busybox だけが見える。chroot はパス解決の起点を変えただけで、既存の FD やネットワークは分離しない。未信頼コードの隔離には使わない。</p>
+</details>
+<h3 id="lesson2">5-2　PID と UTS</h3>
+<aside><b>予想</b>　次のシェルは PID 1 になる。boot_id まで変わるだろうか？</aside>
+<pre>cat /proc/sys/kernel/random/boot_id
+hostname
+sudo unshare --pid --fork --mount-proc --uts sh -c '
+  hostname inner
+  echo "$$"
+  hostname
+  ps -e -o pid,comm
+  cat /proc/sys/kernel/random/boot_id'
+hostname</pre>
+<details><summary>なぜ fork が必要？</summary>
+<p>新しい PID 名前空間は次に作る子から有効になる。--fork が子を起動し、--mount-proc が子の視点に合わせて /proc を用意する。UTS 名前空間内のホスト名は inner、外の名前は元のまま。通常この実験では boot_id は同じだ。</p>
+</details>
+<h3 id="lesson3">5-3　Mount と Network</h3>
+<p>新しいマウント名前空間は元のマウント表を引き継ぐ。そこに別のファイルシステムを重ねて、元のファイルがどう見えるかを確かめる。</p>
+<pre>mkdir "$work/view"
+touch "$work/view/original"
+sudo unshare --mount --propagation private sh -c '
+  mount -t tmpfs tmpfs "$1"
+  ls -A "$1"' sh "$work/view"
+ls "$work/view"
+ip -br link
+sudo unshare --net ip -br link</pre>
+<details><summary>結果</summary>
+<p>内側の tmpfs は空で、外側には original が残る。新しいネットワーク名前空間には通常、停止中のループバック lo しかない。通信させるには別途インターフェースや経路を用意する。</p>
+</details>
+<h3 id="lesson4">5-4　User と Capabilities</h3>
+<p>Linux は特権操作を複数の能力に分ける。例えば CAP_CHOWN はファイル所有者の変更に関係する。名前空間内の UID 0 が、外側でも UID 0 とは限らない。</p>
+<pre>id
+unshare --user --map-root-user sh -c 'id; cat /proc/self/uid_map; capsh --print | head -n 1'
+sudo capsh --drop=cap_chown -- -c 'capsh --print | head -n 1'</pre>
+<details><summary>対応表の読み方</summary>
+<p>uid_map の列は内側の開始 ID、外側の開始 ID、範囲の長さ。0 1000 1 なら内側の root は外側の UID 1000 に対応する。Ubuntu の設定によっては非特権の unshare が拒否される。その場合は制限を変えず、最後の実験で cap_chown が外れることを確認する。</p>
+</details>
+<h3 id="lesson5">5-5　cgroups v2 と seccomp</h3>
+<p>cgroups はプロセスの集団に資源の上限を設定する。seccomp はシステムコールを選別する。メモリ量を抑えることと、ある操作を禁止することは別の制御だ。</p>
+<pre>sudo systemd-run --wait --pipe -p MemoryMax=128M -p CPUQuota=50% sh -c '
+  dir=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)
+  cat "$dir/memory.max" "$dir/cpu.max"'
+sudo systemd-run --wait --pipe -p SystemCallFilter=~uname -p SystemCallErrorNumber=EPERM /usr/bin/uname -s</pre>
+<details><summary>数値と失敗を読む</summary>
+<p>cgroups v2 ならメモリ上限は 134217728 バイト。cpu.max の二つの数は割当時間と周期で、比は 0.5。後半は uname が拒否されるのが期待結果。設定の適用自体に失敗した場合は同じ結果と扱わない。</p>
+</details>
+<h3 id="lesson6">5-6　OverlayFS の差分</h3>
+<aside><b>予想</b>　読み取り元のファイルを重ね合わせた画面から書き換えたら、元の内容は残る？</aside>
+<pre>mkdir "$work"/{lower,upper,tmp,merged}
+echo original &gt; "$work/lower/note"
+sudo unshare --mount --propagation private bash -ec '
+  cd "$1"
+  mount -t overlay overlay -o lowerdir=lower,upperdir=upper,workdir=tmp merged
+  echo updated &gt; merged/note
+  cat lower/note upper/note merged/note' bash "$work"</pre>
+<details><summary>答え</summary>
+<p>original、updated、updated の順。最初の書き込みで上層に変更が入り、統合ビューでは上層が優先される。tmp は OverlayFS の作業用で upper と同一ファイルシステム上に置く。</p>
+</details>
+<aside><b>課題</b>　第1章の FD、PID、仮想メモリを振り返り、今回のどの操作がどの観察結果を変えたか表にしよう。作業用ファイルは VM 破棄時にまとめて消せる。</aside>
+<p><a href="https://man7.org/linux/man-pages/man1/unshare.1.html">参考資料　unshare の仕様 ↗</a></p>
+</section>

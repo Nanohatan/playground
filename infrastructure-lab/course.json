@@ -1,0 +1,41 @@
+{
+  "title": "Linux の仮想化と環境構築の自動化",
+  "description": "Linux のプロセスを観察し、C++ で小さな実行環境を作ります。最後に、別の仮想マシンで同じ環境を再構築してテストします。",
+  "parts": [
+    {
+      "title": "OSと仮想化の仕組み",
+      "chapters": {
+        "01-processes.html": "プログラムが動くとはどういうことか",
+        "02-virtual-machines.html": "仮想マシンの境界を測る"
+      }
+    },
+    {
+      "title": "環境構築の自動化",
+      "chapters": {
+        "03-provisioning.html": "初回起動をコードにする",
+        "04-ansible.html": "Ansible で状態のずれを直す"
+      }
+    },
+    {
+      "title": "コンテナの内部構造",
+      "chapters": {
+        "05-isolation.html": "Linux の隔離機能を一つずつ試す",
+        "06-minibox.html": "C++ で小さな実行環境を作る",
+        "07-runtimes.html": "同じコマンドを異なる環境で動かす"
+      }
+    },
+    {
+      "title": "IaCと再現性",
+      "chapters": {
+        "08-opentofu.html": "OpenTofu は何を覚えているのか",
+        "09-nix.html": "Nix で開発ツールを固定する"
+      }
+    },
+    {
+      "title": "総合演習",
+      "chapters": {
+        "10-rebuild.html": "総合演習　別の VM で作り直す"
+      }
+    }
+  ]
+}

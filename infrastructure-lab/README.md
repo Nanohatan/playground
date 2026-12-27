@@ -1,6 +1,22 @@
 # Linux の仮想化と環境構築の自動化
 
-リポジトリ直下から macOS で `open infrastructure-lab/index.html` を実行すると、ブラウザに全10章の目次が表示されます。ほかのOSでは [index.html](index.html) をブラウザで開いてください。本文はオフラインでも読めます。
+## ローカルサーバーで読む
+
+Python 3.9 以降を使います。追加パッケージは不要です。リポジトリ直下から次のコマンドを実行してください。
+
+```bash
+cd infrastructure-lab
+python3 serve.py
+```
+
+[http://127.0.0.1:8000/](http://127.0.0.1:8000/) を開くと、目次と各章で全10章を検索できます。ポートが使用中なら `python3 serve.py --port 8080` で起動し、表示されたURLを開きます。停止は Ctrl+C です。
+
+- `/` で検索欄へ移動し、Enter で先頭の結果を開きます。
+- `PID 名前空間` で第5章の 5-2 が先頭に表示されます。スペース区切りで同じ節に含まれる語を絞り込めます。
+- 検索対象は各章の見出し、本文、解説、コードです。教材の編集後はブラウザを再読み込みしてください。
+- `python3 -B -m unittest -v test_server` で配信内容と検索結果のリンクを検査できます。すべて OK なら成功です。
+
+## 実験の進め方
 
 実験はインターネットに接続した Mac と Homebrew、Lima 上の Ubuntu 24.04 を想定しています。Linux がなければ第2章の 2-1 で VM を作ってから第1章に戻ります。
 
@@ -12,10 +28,13 @@
 
 第6章のコードを保存したら、lab-c の `~/minibox` で `sh check.sh` を実行します。子の PID とホスト名、外側のホスト名、終了値が期待どおりなら `PASS` が表示されます。第10章では Mac の `~/infra-course` で教材に沿って `./lab create`、続いて `./lab verify` を実行し、どちらも最後に `REBUILD_OK` が出ることを確認します。
 
-## 教材の編集と配布
+## 教材の編集
 
-- [index.html](index.html) に全章の目次があります。
-- [chapters](chapters/) に各章の本文があります。章の追加や並べ替えの際は、目次と前後の章へのリンクも更新してください。
-- [style.css](assets/style.css) で共通の見た目を、[copy.js](assets/copy.js) でコードのコピー操作を管理します。
+サーバーが共通テンプレートと本文を組み合わせてページを返します。HTML ファイルを直接開くと本文だけが表示されます。
 
-ローカルで読む場合は、`infrastructure-lab` フォルダごと移動してください。Web サーバーやビルドは不要です。
+- [course.json](course.json) で部と章の名前、ファイル名、表示順を管理します。目次、章番号、前後のリンク、検索対象に反映されます。
+- [index.html](index.html) は目次の導入文、[chapters](chapters/) は各章の本文です。検索結果の移動先になる見出しにはページ内で一意の id を付けてください。
+- [layout.html](templates/layout.html) は共通のヘッダーと検索欄、[style.css](assets/style.css) は全ページのスタイルを定義します。
+- [copy.js](assets/copy.js) はコードのコピー、[search.js](assets/search.js) は検索を担当します。
+
+本文、章一覧、テンプレート、CSS、JavaScript の変更は再読み込みで反映されます。[serve.py](serve.py) を変更した場合はサーバーを再起動してください。

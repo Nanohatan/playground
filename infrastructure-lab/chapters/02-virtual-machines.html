@@ -1,0 +1,50 @@
+<nav aria-label="章内目次"><a href="#lesson1">2-1　CPU とメモリを割り当てる</a>
+<a href="#lesson2">2-2　起動の単位を調べる</a></nav>
+<section>
+<p>Mac で Linux を動かすとき、どの OS がプログラムの依頼を受け取るのだろう。前章の /proc を、二つの Linux から見比べよう。Linux 環境がまだない場合は、ここで 1 台目を作ってから Chapter 1 に戻れる。</p>
+<aside><b>実行環境</b>　Mac｜Homebrew が使えるターミナル。以降「Mac」と「VM」を区別する。VM は教材専用とし、既存の同名 VM があれば作業を止めて別名にする。初回はイメージのダウンロードが必要。</aside>
+<h3 id="lesson1">2-1　CPU とメモリを割り当てる</h3>
+<p>仮想マシン（VM）には、ゲスト OS から CPU、メモリ、ディスクに見える資源がある。ハイパーバイザーは仮想 CPU の実行やメモリの分離を管理する。仮想 CPU を二つ指定しても、物理コア二つを常に専有するわけではない。</p>
+<p>Lima は VM の作成や起動、SSH 接続をまとめて扱う。Mac では Apple の Virtualization.framework を使える。QEMU は仮想デバイスを提供し、ハードウェア支援による仮想化にも、異なる CPU の命令をソフトウェアで再現するエミュレーションにも対応する。</p>
+<aside><b>予想</b>　Apple Silicon で Ubuntu の arm64 版を起動すると、uname の OS 名と CPU の種類はどうなる？</aside>
+<pre>brew install lima
+mkdir -p ~/infra-course
+cd ~/infra-course
+limactl list
+uname -sm</pre>
+<p>Ubuntu 24.04 のクラウドイメージを CPU に合わせて選ぶ。Mac のホームを共有しないよう mounts を空にした。ディスクの 20 GiB は仮想容量で、実際の使用量とは異なる。</p>
+<pre>cat &gt; lab.yaml &lt;&lt;'YAML'
+images:
+  - location: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-arm64.img
+    arch: aarch64
+  - location: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+    arch: x86_64
+cpus: 2
+memory: 2GiB
+disk: 20GiB
+mounts: []
+containerd:
+  system: false
+  user: false
+YAML
+limactl start -y --name=lab-a ./lab.yaml
+limactl shell --workdir=/ lab-a -- uname -sm
+limactl shell --workdir=/ lab-a -- nproc
+limactl shell --workdir=/ lab-a -- free -h</pre>
+<details><summary>読み方</summary>
+<p>Apple Silicon なら通常は Darwin arm64 と Linux aarch64。arm64 と aarch64 は同系統の命令セットを指す。ゲストが見る CPU 数は通常 2。free の合計はカーネルの予約領域などで指定値を下回ることがある。</p>
+</details>
+<h3 id="lesson2">2-2　起動の単位を調べる</h3>
+<aside><b>予想</b>　同じ YAML で作れば、カーネルのバージョンと起動ごとの識別子 boot_id は両方一致する？</aside>
+<pre>limactl start -y --name=lab-b ./lab.yaml
+for vm in lab-a lab-b; do
+  limactl shell --workdir=/ "$vm" -- sh -c 'uname -r; cat /proc/sys/kernel/random/boot_id; ps -p 1 -o pid,comm; ip -br addr'
+done
+limactl list
+limactl stop lab-b</pre>
+<details><summary>観察と限界</summary>
+<p>同じイメージならバージョンは一致しやすいが、別に起動したカーネルの boot_id は異なる。それぞれに PID 1 がある。IP が同じに見えても、別々の仮想ネットワークなら矛盾しない。PID 1 が二つ見えることだけではカーネルが別々だと断定できない。第5章で反例を作る。</p>
+</details>
+<aside><b>課題</b>　lab-b だけ起動し直し、両方の boot_id を再確認しよう。変わるのはどちらか。終了後は lab-b を再び停止する。</aside>
+<p><a href="https://lima-vm.io/docs/reference/limactl_start/">参考資料　Lima 起動オプション ↗</a></p>
+</section>

@@ -1,0 +1,66 @@
+<nav aria-label="章内目次"><a href="#lesson1">10-1　再構築の入力だけを集める</a>
+<a href="#lesson2">10-2　一つのコマンドで作成・設定・検査する</a>
+<a href="#lesson3">10-3　再実行と再構築を区別する</a>
+<a href="#lesson4">後片付け</a></nav>
+<section>
+<p>新しい VM に同じ開発環境を用意して、以前の VM で動かしたテストをもう一度通す。VM を消す前に、何を残しておくべきかを確かめる実験だ。</p>
+<aside><b>実行環境</b>　Mac｜第2〜4章の lab.yaml、site.yml、lab.conf.j2 と、第6・9章を終えた lab-c を使用。lab-rebuild が未使用の名前であることを確認する。元の VM は残す。</aside>
+<h3 id="lesson1">10-1　再構築の入力だけを集める</h3>
+<aside><b>予想</b>　ビルド済みの minibox と Nix ストアをコピーしなくてもテストを通せるだろうか？</aside>
+<pre>cd ~/infra-course
+mkdir -p kit
+home_c=$(limactl shell --workdir=/ lab-c -- printenv HOME)
+for item in minibox/minibox.cpp minibox/check.sh nix-lab/flake.nix nix-lab/flake.lock; do
+  limactl copy "lab-c:$home_c/$item" kit/
+done
+ls kit
+limactl list</pre>
+<details><summary>持ち出すもの</summary>
+<p>C++ のソース、検査用シェル、開発環境の定義、確定した入力の四つ。ホームのパスは VM 内で取得する。</p>
+</details>
+<h3 id="lesson2">10-2　一つのコマンドで作成・設定・検査する</h3>
+<p>次のスクリプトは create で新しい VM を起動し、verify で構成管理とテストを再実行する。SSH のポートなど、起動ごとに変わる値は実行時に取得する。</p>
+<pre>cat &gt; lab &lt;&lt;'SH'
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+vm=lab-rebuild
+case "${1:-}" in
+  create) limactl start -y --name="$vm" ./lab.yaml ;;
+  verify) ;;
+  *) echo 'usage: ./lab create|verify' &gt;&amp;2; exit 2 ;;
+esac
+limactl show-ssh --format=config "$vm" &gt; rebuild.ssh
+export ANSIBLE_SSH_ARGS="-F $PWD/rebuild.ssh"
+printf '[lab]\nlima-%s\n' "$vm" &gt; rebuild.ini
+ansible-playbook -i rebuild.ini site.yml
+guest() { limactl shell --workdir=/ "$vm" -- "$@"; }
+guest sudo apt-get install -y nix-bin nix-setup-systemd
+guest sudo systemctl enable --now nix-daemon.socket
+dest=$(guest printenv HOME)/kit
+guest mkdir -p "$dest"
+for f in minibox.cpp check.sh flake.nix flake.lock; do
+  limactl copy "kit/$f" "$vm:$dest/$f"
+done
+guest bash -ec '
+  cd "$HOME/kit"
+  g++ -std=c++17 -Wall -Wextra minibox.cpp -o minibox
+  sh check.sh
+  cp flake.lock expected.lock
+  nix --extra-experimental-features "nix-command flakes" develop -c jq --version
+  cmp expected.lock flake.lock
+  echo REBUILD_OK'
+SH
+chmod +x lab
+./lab create</pre>
+<h3 id="lesson3">10-3　再実行と再構築を区別する</h3>
+<pre>./lab verify
+limactl shell --workdir=/ lab-rebuild -- cat /etc/infra-lab.conf</pre>
+<details><summary>採点基準</summary>
+<p>新規 VM で PASS と REBUILD_OK が表示され、二回目の Ansible が通常 changed=0、設定が node=lima-lab-rebuild なら合格。verify は同じマシンの再検査であり、新規作成の証明にはならない。さらに確認するなら、スクリプトを別名の VM 用に複製し create から試す。</p>
+</details>
+<aside><b>課題</b>　次の課題は apt のツールも含めたバージョン差の記録。OS イメージの current、apt の取得時点、Nix の lock のうち、毎回変わり得るものを挙げよう。Docker のリソースまで必要なら第8章の main.tf を加え、別の State で構築する。</aside>
+<h3 id="lesson4">後片付け</h3>
+<p>Mac で limactl list を確認し、使わない教材 VM を limactl stop lab-rebuild のように一台ずつ停止する。停止後もディスクは残る。必要なファイルを退避し、破棄してよいと確認できた教材 VM に限り limactl delete lab-rebuild のように削除する。</p>
+<p><a href="https://lima-vm.io/docs/usage/">参考資料　Lima の使い方 ↗</a></p>
+</section>

@@ -1,0 +1,70 @@
+<nav aria-label="章内目次"><a href="#lesson1">6-1　分離してから子を作る</a>
+<a href="#lesson2">6-2　回帰テストを作る</a></nav>
+<section>
+<p>第1章の run に PID と UTS の分離を加える。さらに、メモリ制限は systemd に任せる。自作部分と OS に任せた部分を区別できるようにしよう。</p>
+<aside><b>実行環境</b>　VM｜lab-c のホームで実行。ホスト側のファイルや権限は分離しない。教材のコマンドだけを渡すこと。</aside>
+<h3 id="lesson1">6-1　分離してから子を作る</h3>
+<aside><b>予想</b>　unshare の後で fork すると、親の待つ PID と子から見た自分の PID は同じになるか？</aside>
+<pre>mkdir -p ~/minibox
+cd ~/minibox
+cat &gt; minibox.cpp &lt;&lt;'CPP'
+#include &lt;cerrno&gt;
+#include &lt;cstdio&gt;
+#include &lt;sched.h&gt;
+#include &lt;sys/mount.h&gt;
+#include &lt;sys/wait.h&gt;
+#include &lt;unistd.h&gt;
+
+[[noreturn]] void fail(const char *name) {
+    std::perror(name);
+    _exit(125);
+}
+
+int main(int argc, char **argv) {
+    if (argc &lt; 2) return 2;
+    if (unshare(CLONE_NEWPID | CLONE_NEWUTS | CLONE_NEWNS))
+        fail("unshare");
+    if (mount(nullptr, "/", nullptr, MS_REC | MS_PRIVATE, nullptr))
+        fail("private");
+    pid_t pid = fork();
+    if (pid &lt; 0) fail("fork");
+    if (pid == 0) {
+        if (mount("proc", "/proc", "proc", 0, nullptr)) fail("proc");
+        if (sethostname("minibox", 7)) fail("hostname");
+        execv(argv[1], argv + 1);
+        fail("execv");
+    }
+    std::fprintf(stderr, "outer pid=%ld\n", long(pid));
+    int status;
+    while (waitpid(pid, &amp;status, 0) &lt; 0)
+        if (errno != EINTR) fail("waitpid");
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+CPP
+g++ -std=c++17 -Wall -Wextra minibox.cpp -o minibox
+sudo ./minibox /bin/sh -c 'echo "inner pid=$$"; hostname; ps -e'
+hostname</pre>
+<details><summary>コードと照合する</summary>
+<p>親が表示する子の PID は外側の番号で、内側では 1 になる。マウントの伝播を private にしてから /proc をマウントし直す。新しい名前空間を参照するプロセスや FD がなくなると、カーネルが回収する。この簡易版には PID 1 としての孤児プロセスの回収やシグナル転送の仕組みはない。</p>
+</details>
+<h3 id="lesson2">6-2　回帰テストを作る</h3>
+<p>子の終了値は呼び出し側の自動化にとって重要な情報だ。表示を目で追う代わりに、外側のホスト名と子の終了コードを検査する。</p>
+<pre>cat &gt; check.sh &lt;&lt;'SH'
+#!/bin/sh
+set -eu
+before=$(hostname)
+sudo ./minibox /bin/sh -c 'test "$$" = 1 &amp;&amp; test "$(hostname)" = minibox'
+test "$(hostname)" = "$before"
+code=0
+sudo ./minibox /bin/sh -c 'exit 7' || code=$?
+test "$code" = 7
+echo PASS
+SH
+sh check.sh
+sudo systemd-run --wait --pipe -p MemoryMax=256M "$PWD/minibox" /bin/sh -c 'cat /proc/self/cgroup'</pre>
+<details><summary>確認すること</summary>
+<p>PASS は内側の PID とホスト名、外側への影響、終了値の検査に成功した印。最後のコマンドは一時サービスの cgroup を表示する。メモリ上限の読み方は第5章と同じだ。</p>
+</details>
+<aside><b>課題</b>　ホスト名を引数に変更し、空文字列なら 2 で終了するテストを先に追加しよう。発展課題は第5章の BusyBox 用ルートを子だけで使うこと。chroot 後の作業ディレクトリも / に移す必要がある。</aside>
+<p><a href="https://man7.org/linux/man-pages/man2/unshare.2.html">参考資料　unshare システムコール ↗</a></p>
+</section>

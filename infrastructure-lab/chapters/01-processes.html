@@ -1,45 +1,3 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>プログラムが動くとはどういうことか｜Infrastructure Lab</title>
-<!-- 外部 CSS を読み込めない場合の基本レイアウト -->
-<style>
-@layer fallback {
-  * {box-sizing:border-box}
-  body {margin:0; background:#f8f8f3; color:#182f34; font:16px/1.95 system-ui,sans-serif}
-  main {width:min(800px,90%); margin:auto; padding-bottom:100px}
-  header {background:#103438; color:white; padding:36px 5% 48px}
-  header div {max-width:800px; margin:auto}
-  small,b,nav,a {color:#096961}
-  header strong {color:#9ee4c5}
-  h1 {font-size:clamp(27px,5vw,44px); line-height:1.4; margin:28px 0 12px}
-  header p {max-width:630px; color:#d7e8e5}
-  nav {display:flex; flex-wrap:wrap; gap:8px 22px; padding:18px 0; border-bottom:1px solid #bacbc6; font-size:14px}
-  section {margin-top:56px; border-top:1px solid #bacbc6; padding-top:24px}
-  h2 {margin:8px 0 20px; font-size:clamp(23px,4vw,31px)}
-  pre {background:#132f36; color:#def5e9; padding:20px; overflow:auto; border-radius:8px; font:14px/1.65 monospace}
-  aside,details,figure {background:#e5f1eb; padding:16px 20px; margin:20px 0; border-radius:6px}
-  pre {clear:both}
-  #toc {padding:28px 0 12px}
-  .grid {display:grid; grid-template-columns:1fr; gap:6px; margin-top:12px}
-  .grid a {padding:14px 18px; background:white; border:1px solid #dee6df; border-radius:5px; font-size:16px; text-decoration:none}
-  section {overflow-wrap:anywhere}
-  .pager {justify-content:space-between; margin-top:40px; border-top:1px solid #bacbc6}
-  header a {color:#9ee4c5}
-}
-</style>
-<link rel="stylesheet" href="../assets/style.css">
-<script defer src="../assets/copy.js"></script>
-</head>
-<body>
-<header id="top"><div>
-<strong><a href="../index.html">INFRASTRUCTURE LAB</a>　/　第1部　OSと仮想化の仕組み</strong>
-<h1>01　プログラムが動くとはどういうことか</h1>
-</div></header>
-<main>
-
 <nav><a href="#intro">第一部の概要</a><a href="#start">実験の準備</a><a href="#write">1-1 出力</a><a href="#proc">1-2 観察</a><a href="#fork">1-3 起動</a><a href="#review">振り返り</a></nav>
 <h2 id="intro">第一部　OSと仮想化の仕組み</h2>
 <dl>
@@ -47,10 +5,10 @@
 <dt>Chapter 2　仮想マシンの境界を測る</dt><dd>次は観察する範囲を OS 全体に広げる。仮想マシンを二つ起動すると、カーネルやメモリ、ディスクはどう分かれるのかを調べる。</dd></dl>
 <aside><b>IaC へのつながり</b><br>別のマシンでも同じコマンドを動かすには、実行ファイルのほかに何を用意すればよいだろう。実験中に見つけた依存関係をメモしておこう。後で環境構築をコードにするときの材料になる。</aside>
 <section id="start"><small>CHAPTER 01　 /　 3つの実験・約3時間</small>
-<h2>プログラムが動くとはどういうことか</h2>
+<h2 id="topic1">プログラムが動くとはどういうことか</h2>
 <p>ディスクに保存された実行ファイルは、プログラムの命令やデータを収めている。これを起動すると、OS は実行に必要な状態を管理する。この実行中の単位が<b>プロセス</b>だ。同じファイルを二度起動すれば、通常は別のプロセスが二つできる。</p>
 <p>プロセスの中で命令を実行する流れを<b>スレッド</b>と呼ぶ。一つのプロセスに複数のスレッドがある場合、ヒープなどのメモリを共有しながら、それぞれが自分のスタックとレジスタの状態を持つ。</p>
-<h3>実験の準備</h3>
+<h3 id="topic2">実験の準備</h3>
 <p>Mac で Linux がまだ使えない場合は <a href="02-virtual-machines.html#lesson1">2-1 で lab-a を作成</a>し、Mac から <code>limactl shell --workdir=/ lab-a</code> で入ってからここへ戻る。終了時は exit で Mac に戻る。</p>
 <p>Ubuntu 24.04 の Bash を想定する。Mac では Linux VM にログインしてから始めよう。手元に Linux がなければ、各実験の観察例を使って先に読み進められる。ブラウザ内ではコマンドは実行されない。</p>
 <p>以下は開発ツールをインストールし、空の作業ディレクトリを作る。以降は同じターミナルで順に実行する。</p>
@@ -61,11 +19,11 @@ cd ~/infrastructure-lab
 pwd</pre>
 </section>
 <section id="write"><small>LAB 1-1　 /　 40 MIN</small>
-<h2>「Hello」はどうやって端末に届く？</h2>
+<h2 id="topic3">「Hello」はどうやって端末に届く？</h2>
 <p>普段のアプリが動く領域を<b>ユーザー空間</b>と呼ぶ。端末やファイルへの出力は、OS の中核である<b>カーネル</b>に依頼する。そのための入口がシステムコールだ。</p>
 <figure><div>ユーザー空間　／　hello が 6 バイトを用意</div>↓　write(1, buf, 6)　↓<div>カーネル　／　番号 1 の出力先を調べる</div>↓<div>端末 または ファイル</div><figcaption>図1　標準出力の行き先は実行時に決まる。</figcaption></figure>
 <p>プロセスは開いたファイルや端末を整数で指定する。この番号が<b>ファイルディスクリプタ（FD）</b>だ。通常、0 は標準入力、1 は標準出力、2 は標準エラー出力に対応する。同じ 1 でも、プロセスによって行き先は違ってよい。</p>
-<h3>実行ファイルを作る</h3>
+<h3 id="topic4">実行ファイルを作る</h3>
 <pre>cat &gt; hello.cpp &lt;&lt;'CPP'
 #include &lt;unistd.h&gt;
 
@@ -87,11 +45,11 @@ cat result.txt</pre>
 +++ exited with 0 +++</pre>
 <p>両方のログに同じ呼び出しが残る。右端の 6 は実際に書き込めたバイト数だ。シェルが起動前に FD 1 の行き先を変更するので、hello は同じ命令で出力できる。strace の記録先は -o で分けた。</p>
 </details>
-<h3>追加実験</h3>
+<h3 id="topic5">追加実験</h3>
 <p><code>strace ./hello</code> で絞り込みを外そう。動的リンクされた実行ファイルでは、最初の write より前に共有ライブラリを探す openat やメモリに配置する mmap が見える。自分の main が始まるまでにも、実行環境の準備がある。</p>
 </section>
 <section id="proc"><small>LAB 1-2　 /　 50 MIN</small>
-<h2>同じプログラムを二つ起動して比べる</h2>
+<h2 id="topic6">同じプログラムを二つ起動して比べる</h2>
 <p>hello は観察する前に終了してしまう。ここでは 5 分間待機する sleep を使う。Linux の <code>/proc</code> は、カーネルが管理している情報をファイルのように読める仕組みだ。プロセスごとに PID を名前にしたディレクトリがある。</p>
 <aside><b>予想</b>　PID、親の PID、実行ユーザー、標準出力のうち、どれが同じになる？</aside>
 <pre>sleep 300 &amp;
@@ -111,7 +69,7 @@ done</pre>
 <p>PID は別々で、親を示す PPid はどちらもシェルの PID になる。FD 1 は片方が端末（例 <code>/dev/pts/0</code>）、もう片方が sleep.log を指す。sleep は何も書かないのでファイルは空のままだ。</p>
 <p>Uid と Gid はユーザーとグループの識別子で、順に実、実効、保存、ファイルシステム用の値が並ぶ。通常の起動では各行の四つの値は同じになる。Threads はそのプロセス内のスレッド数を示す。</p>
 </details>
-<h3>メモリの地図を読む</h3>
+<h3 id="topic7">メモリの地図を読む</h3>
 <p>プロセスが使うアドレスは<b>仮想アドレス</b>だ。CPU は OS が設定したページテーブルを使って物理メモリ上の位置に変換する。別のプロセスの同じ番地に、別のデータを置けるのはこのためだ。</p>
 <pre>head -n 6 /proc/$a/maps
 head -n 6 /proc/$b/maps
@@ -119,7 +77,7 @@ grep '\[stack\]' /proc/$a/maps</pre>
 <details><summary>同じ番地ならメモリも共有している？</summary>
 <p>番地だけでは判断できない。maps の左端は仮想アドレスの範囲だ。次の <code>r-xp</code> は読み取り可、書き込み不可、実行可、プライベートマッピングを表す。プライベートでも、変更されていない実行コードの物理ページを複数のプロセスで共有できる。配置のランダム化により番地自体も変わり得る。</p>
 </details>
-<h3>アクセス権を確かめる</h3>
+<h3 id="topic8">アクセス権を確かめる</h3>
 <pre>id
 chmod 600 sleep.log
 ls -l sleep.log
@@ -133,14 +91,14 @@ grep '^Pid:' /proc/self/status</pre>
 <pre>wait "$a" "$b"</pre>
 </section>
 <section id="fork"><small>LAB 1-3　 /　 70 MIN</small>
-<h2>コマンドを起動する側を作る</h2>
+<h2 id="topic9">コマンドを起動する側を作る</h2>
 <p>シェルで <code>./hello</code> を実行すると、出力の後にまたプロンプトが現れる。シェル自身が hello に置き換わってしまったら、誰が次のコマンドを受け取るのだろう？</p>
 <dl>
 <dt>① fork — 子を作る</dt><dd>成功すると親と子の両方が呼び出しの直後から進む。戻り値は親では子の PID、子では 0。Linux では通常、書き込みが必要になるまで親子がメモリのページを共有する。これをコピーオンライトという。</dd>
 <dt>② execve — 子の中身を入れ替える</dt><dd>呼び出したプロセスに新しいプログラムを読み込む。PID は維持され、成功すると元のコードには戻らない。引数と環境変数は呼び出し側が渡す。</dd>
 <dt>③ waitpid — 親が子の結果を受け取る</dt><dd>親は指定した子の終了を待ち、カーネルに残っている終了情報を回収する。終了してもまだ回収されていない子をゾンビプロセスと呼ぶ。</dd></dl>
 <aside><b>予想</b>　run を起動した後、fork と execve でプロセスは合計いくつ増える？</aside>
-<h3>最小限のコマンド実行プログラム</h3>
+<h3 id="topic10">最小限のコマンド実行プログラム</h3>
 <pre>cat &gt; run.cpp &lt;&lt;'CPP'
 #include &lt;cerrno&gt;
 #include &lt;cstdio&gt;
@@ -192,7 +150,7 @@ parent=4210 child=4211
 exit=0</pre>
 <p>増えたのは fork で作った子一つ。子は run のコードから hello のコードに切り替わる。親が結果を表示するのは waitpid が戻った後だ。</p>
 </details>
-<h3>自分で検証する</h3>
+<h3 id="topic11">自分で検証する</h3>
 <p>次の三つを順に試そう。最初は PID、次は終了コード、最後は execve の直後にあるエラー処理に注目する。</p>
 <pre>./run /bin/sh -c 'echo "after exec: pid=$$"'
 ./run /bin/sh -c 'exit 7'
@@ -202,7 +160,7 @@ echo "$?"</pre>
 <details><summary>期待する結果と失敗時の仕組み</summary>
 <p>最初は before と after の PID が一致する。次は子が 7 を返し、親も 7 を返すので、直後の $? は 7 になる。最後はファイルが存在しないため execve が失敗し、子は自分で指定した 127 を返す。127 はこのプログラムが選んだ終了コードだ。</p>
 </details>
-<h3>仕上げの課題</h3>
+<h3 id="topic12">仕上げの課題</h3>
 <p>実験 1-1 と組み合わせて、Hello だけをファイルに保存し、PID と終了コードを端末に残そう。run.cpp の変更は不要だ。</p>
 <details><summary>解答例</summary>
 <pre>./run ./hello &gt; answer.txt
@@ -211,7 +169,7 @@ cat answer.txt</pre>
 </details>
 </section>
 <section id="review"><small>CHAPTER REVIEW　 /　 20 MIN</small>
-<h2>何を再現すれば、同じように動く？</h2>
+<h2 id="topic13">何を再現すれば、同じように動く？</h2>
 <p>別の Ubuntu 環境で <code>./run ./hello &gt; answer.txt</code> を再現するつもりで、次の項目を自分の言葉で説明してみよう。</p>
 <label><input type="checkbox"> 同じ実行ファイルを使っても PID が異なる理由</label>
 <label><input type="checkbox"> FD 1 が端末とファイルのどちらを指すかを決める処理</label>
@@ -230,10 +188,3 @@ cat answer.txt</pre>
 <a href="https://man7.org/linux/man-pages/man2/execve.2.html">execve(2)</a>
 <a href="https://man7.org/linux/man-pages/man2/waitpid.2.html">waitpid(2)</a>
 <p><a href="#top">↑ 第一部の冒頭へ</a></p></footer>
-<nav class="pager" aria-label="章の移動">
-<a href="../index.html#toc">全章の目次</a>
-<a href="02-virtual-machines.html">第2章 →</a>
-</nav>
-</main>
-</body>
-</html>

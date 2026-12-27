@@ -55,6 +55,7 @@ a:hover{
   text-decoration:underline
 }
 section{
+  overflow-wrap:anywhere;
   margin-top:56px;
   border-top:1px solid #bacbc6;
   padding-top:24px
@@ -124,16 +125,14 @@ input{
   accent-color:teal
 }
 button{
-  float:right;
+  display:block;
+  margin:0 0 -9px auto;
   background:#e5f1eb;
   color:#105650;
   border:0;
   padding:5px 10px;
   border-radius:5px;
   cursor:pointer
-}
-pre{
-  clear:both
 }
 footer{
   margin-top:40px;
@@ -144,7 +143,7 @@ footer a{
   margin-right:12px
 }
 @media print{
-  button,nav{
+  button,nav,#search{
     display:none
   }
   pre{
@@ -175,14 +174,6 @@ footer a{
 .grid a:hover{
   background:#e5f1eb
 }
-section{
-  overflow-wrap:anywhere
-}
-button{
-  float:none;
-  display:block;
-  margin:0 0 -9px auto
-}
 #toc strong{
   font: bold 13px monospace;
   letter-spacing:1px
@@ -190,11 +181,6 @@ button{
 @media(max-width:680px){
   small{
     letter-spacing:0
-  }
-}
-@media print{
-  button{
-    display:none
   }
 }
 #intro{
@@ -222,3 +208,30 @@ header h1{
     font-size:13px
   }
 }
+
+#search { margin: 24px 0; }
+#search label { font-weight: bold; color: #096961; }
+#query {
+  width: 100%;
+  padding: 12px 16px;
+  font: inherit;
+  background: white;
+  color: inherit;
+  border: 1px solid #93b1a9;
+  border-radius: 8px;
+}
+#search output { font-size: 14px; }
+#matches { max-height: 45vh; overflow: auto; }
+#matches a {
+  display: block;
+  padding: 12px;
+  background: white;
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #dee6df;
+}
+#matches strong { display: block; color: #096961; }
+#matches a:is(:hover, :focus) { background: #e5f1eb; }
+h2:target, h3:target { background: #d9efdf; scroll-margin-top: 24px; }

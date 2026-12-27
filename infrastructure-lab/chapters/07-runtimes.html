@@ -1,0 +1,42 @@
+<nav aria-label="章内目次"><a href="#lesson1">7-1　root と表示されるのは誰？</a>
+<a href="#lesson2">7-2　起動時間を比べる</a>
+<a href="#lesson3">7-3　発展・gVisor</a></nav>
+<section>
+<p>Docker のクライアントが接続するデーモンと、プロセスを起動するランタイムは別の部品だ。一般的な Docker Engine の構成では、デーモンから containerd を経由して runc などがコンテナを起動する。Podman は通常、常駐する中央デーモンなしで使える。</p>
+<aside><b>実行環境</b>　VM｜lab-c に Ubuntu 版 Docker と Podman を追加する。Docker は sudo、Podman は一般ユーザーで使う。既存環境で別の Docker 配布版と混在させない。</aside>
+<h3 id="lesson1">7-1　root と表示されるのは誰？</h3>
+<pre>sudo apt-get update
+sudo apt-get install -y docker.io podman uidmap
+sudo systemctl enable --now docker
+img=docker.io/library/alpine:3.20
+sudo docker pull "$img"
+podman pull "$img"
+podman info --format '{{.Host.Security.Rootless}}'
+probe='id; cat /proc/self/uid_map; grep -E "^(CapEff|Seccomp):" /proc/self/status'
+sudo docker run --rm "$img" sh -c "$probe"
+podman run --rm "$img" sh -c "$probe"</pre>
+<details><summary>観察のポイント</summary>
+<p>両方で uid=0 と出ても uid_map を見ると外側の ID が違うことがある。Seccomp の 2 はフィルターが有効という意味で、同じ規則という意味ではない。Rootless Podman が起動できない場合は /etc/subuid と /etc/subgid に自分の範囲があるか確認する。</p>
+</details>
+<h3 id="lesson2">7-2　起動時間を比べる</h3>
+<aside><b>予想</b>　一度目の pull を測定に含めると、どんな偏りが出る？</aside>
+<pre>sudo -v
+for i in 1 2 3 4 5; do
+  time sudo docker run --rm "$img" true
+  time podman run --rm "$img" true
+done
+sudo docker info --format '{{json .Runtimes}}'</pre>
+<details><summary>比較の限界</summary>
+<p>real の中央値を比較する。これは CLI、sudo、作成、終了、削除も含む。エンジンと権限の二条件が同時に違うため、差を rootless のコストだけに帰せない。Rootless Docker はデーモンも一般ユーザーで動かすので、別の比較条件になる。</p>
+</details>
+<h3 id="lesson3">7-3　発展・gVisor</h3>
+<p>gVisor の runsc はアプリからのシステムコールをユーザー空間のカーネルで処理し、必要に応じてホストに処理を依頼する。Kata Containers は軽量 VM 内でゲストカーネルを起動する。どの層がアプリの要求を最初に受けるかが違う。</p>
+<pre>if sudo docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'; then
+  sudo docker run --runtime=runsc --rm "$img" uname -a
+else
+  echo 'SKIP: runsc is not registered'
+fi</pre>
+<aside><b>課題</b>　runsc 未登録なら発展実験はスキップ。導入する場合は下の公式手順で CPU 対応と前提を確認する。比較表には「実測」「資料からの推定」「未検証」の区別を残そう。</aside>
+<p><a href="https://gvisor.dev/docs/user_guide/install/">参考資料　gVisor の導入 ↗</a></p>
+<p><a href="https://docs.docker.com/engine/security/seccomp/">参考資料　Docker の seccomp ↗</a></p>
+</section>

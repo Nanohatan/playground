@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>$title｜Infrastructure Lab</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/search.js"></script>
+  <script defer src="/assets/copy.js"></script>
+</head>
+<body>
+<header id="top">
+  <div>
+    <strong><a href="/">INFRASTRUCTURE LAB</a>　/　$part</strong>
+    <h1>$title</h1>
+    $description
+  </div>
+</header>
+<main>
+  <form role="search" id="search" hidden>
+    <label for="query">全${count}章を検索</label>
+    <input id="query" type="search" placeholder="例　PID 名前空間、execve、Ansible" autocomplete="off">
+    <output aria-live="polite"></output>
+    <div id="matches"></div>
+  </form>
+$content
+$pager
+</main>
+</body>
+</html>
