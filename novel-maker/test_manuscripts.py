@@ -46,3 +46,19 @@ class ManuscriptTest(unittest.TestCase):
                 self.request('save',id=name,body='文字')
         with self.assertRaises(ValueError):
             self.request('create',episode=0)
+
+    def test_revision(self):
+        import json
+        body='🌙雪の夜。'
+        with patch('editor.ask', return_value='　冬の夜') as ask:
+            result=self.request('chat',id=self.doc['id'],body=body,question='推敲',mode='revise',
+                                selection={'start':1,'end':4})
+            self.assertEqual(result['reply'],'　冬の夜')
+            info=json.loads(ask.call_args.args[0].split('\n',1)[1])
+            self.assertEqual(info['選択箇所']['本文'],'雪の夜')
+            for invalid in (None,{'start':-1,'end':4},{'start':1,'end':99}):
+                with self.assertRaises(ValueError):
+                    self.request('chat',id=self.doc['id'],body=body,question='推敲',mode='revise',
+                                 selection=invalid)
+            self.assertEqual(ask.call_count,1)
+        self.assertEqual(wiki.manuscripts(self.db,self.root),[self.doc])

@@ -163,3 +163,11 @@ dialog::backdrop{background:#17294060}
 #question{margin:8px 0;max-height:22vh}
 #newDraft input{width:100%}
 @media(max-width:960px){#writingDesk{display:grid;height:auto;gap:14px;grid-template-columns:minmax(0,1fr)}#splitter{display:none}#writingDesk .box{height:65dvh;min-height:400px}}
+.selectionTools{padding:6px 12px;background:var(--soft);border-bottom:1px solid var(--line)}
+#selectionCount{margin-right:auto}
+#quotePanel{border-left:3px solid var(--blue);background:var(--soft);padding:5px 10px;margin-top:6px;font-size:14px}
+#quoteBody{white-space:pre-wrap;overflow:auto;max-height:10vh}
+.revision{padding:12px;background:var(--soft);border-radius:5px;margin-bottom:12px}
+.revision del{background:#ffe0df;color:#842b2b}
+.revision ins{background:#d6f6df;color:#13592b}
+.revision button{padding:5px 8px}

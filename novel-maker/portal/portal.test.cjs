@@ -143,3 +143,39 @@ test('保存中の追加入力を再保存し、チャットの回答で本文�
  assert.equal(e.prose.value,'二行目');
  assert.equal(e.messages.children.at(-1).textContent,'相談への回答');
 });
+test('推敲対象の引用、差分、置換、挿入、取り消し、古い案の無効化',async()=>{
+ const {visit,elements:e,win}=load(html,{...data,drafts:[{id:'a',episode:1,body:'🌙雪の夜。'}]});
+ visit('#/draft/a');
+ const p=e.prose;
+ p.setRangeText=(text,a,b)=>{p.value=p.value.slice(0,a)+text+p.value.slice(b)};
+ let request;
+ win.fetch=async(url,{body})=>{
+  request=JSON.parse(body);
+  return {ok:true,json:async()=>url.endsWith('chat')?{reply:'冬の夜'}:{...request,episode:1,version:'v2'}};
+ };
+ const button=(name,el=e.messages)=>el.textContent===name?el:el.children.map(c=>button(name,c)).find(Boolean);
+ const revise=async()=>{
+  p.selectionStart=2;p.selectionEnd=5;e.reviseText.onclick();
+  assert.equal(e.quoteBody.textContent,'雪の夜');
+  await e.sendQuestion.onclick();
+  assert.deepEqual(request.selection,{start:1,end:4});
+  assert.equal(request.mode,'revise');
+ };
+ await revise();
+ assert.equal(p.value,'🌙雪の夜。');
+ assert.ok(button('雪')&&button('冬'));
+ button('置き換え').onclick();
+ assert.equal(p.value,'🌙冬の夜。');
+ button('元に戻す').onclick();
+ assert.equal(p.value,'🌙雪の夜。');
+ await revise();
+ button('直後に挿入').onclick();
+ assert.equal(p.value,'🌙雪の夜\n冬の夜。');
+ button('元に戻す').onclick();
+ await revise();
+ const stale=button('置き換え');
+ p.value='変更後';p.oninput();stale.onclick();
+ assert.equal(p.value,'変更後');
+ assert.ok(!button('置き換え'));
+ await e.saveText.onclick();
+});
