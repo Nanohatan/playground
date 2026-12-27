@@ -115,6 +115,9 @@ def propose(db, instruction):
 
 
 def action(root, db, route, payload):
+    if route.startswith("/outline/"):
+        import outline
+        return outline.handle(root, db, route, payload, ask)
     if route == "/apply":
         asyncio.run(save(root, payload["snapshot"], validate(snapshot(db)[1], payload["changes"])))
         return {"ok": True}

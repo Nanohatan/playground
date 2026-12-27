@@ -57,7 +57,7 @@ def load_context(root):
         ) from exc
 
 
-def rewrite(root, model, episode):
+def rewrite(root, model, episode, use_outline=False):
     source = root / "source"
     files = [source / "settings.txt", source / "rewrite.md"]
     if (source / "style.md").is_file():
@@ -67,6 +67,9 @@ def rewrite(root, model, episode):
         if not path.is_file() or not path.stat().st_size:
             raise SystemExit(f"資料がありません {path}")
         materials.append(f"【{path.name}】\n{path.read_text(encoding='utf-8')}")
+    if use_outline:
+        from outline import for_writing
+        materials.append(for_writing(root, episode))
     context = load_context(root)
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
     materials.append("【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
@@ -107,7 +110,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="gpt-6-luna")
     parser.add_argument("--episode", type=int, default=1)
+    parser.add_argument("--outline", action="store_true", help="指定話の保存済みアウトラインを使う")
     args = parser.parse_args()
     if args.episode < 1:
         parser.error("話数は1以上にしてください")
-    print(rewrite(ROOT, args.model, args.episode))
+    print(rewrite(ROOT, args.model, args.episode, args.outline))

@@ -18,3 +18,8 @@ FROM facts f LEFT JOIN evidence e USING(subject,predicate,scene);
 CREATE TABLE IF NOT EXISTS edit_log(
     id INTEGER PRIMARY KEY, edited_at TEXT DEFAULT CURRENT_TIMESTAMP,
     previous TEXT, updated TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS outlines(
+    episode INTEGER PRIMARY KEY CHECK(episode > 0),
+    revision INTEGER NOT NULL,
+    plan TEXT NOT NULL);
