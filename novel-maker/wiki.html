@@ -23,7 +23,7 @@
 <main>
 <div id="view"></div>
 <section id="writer" hidden>
-<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
+<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="reviewDraft">原稿レビュー</button><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
 <div id="writingDesk">
 <section class="box paper">
 <div class="row"><span id="wordCount"></span><small id="saveState" role="status"></small><button id="saveText">保存</button><button class="secondary" id="saveCopy">別稿に保存</button></div>
@@ -41,6 +41,18 @@
 <textarea id="question" rows="3" maxlength="4000" aria-label="相談内容" placeholder="この場面の緊張感を高めるには？"></textarea>
 <div class="row"><small id="chatState" role="status"></small><button id="sendQuestion">送信</button></div></div>
 </section></div></section>
+<dialog id="analysisDialog" aria-labelledby="analysisTitle">
+<div class="row"><h2 id="analysisTitle">原稿レビュー</h2><button id="closeAnalysis" class="secondary">閉じる</button></div>
+<p>保存した本文、最新の設定、この話の関係・プロット、作品のあらすじを Codex に送ります。相談履歴やほかの原稿は送りません。</p>
+<div class="bar"><button id="analyzeDraft">分析する</button><select aria-label="分析履歴" id="analysisRuns"></select></div>
+<output id="analysisStatus" role="status"></output>
+<div id="analysisBody"></div>
+<div class="bar" id="analysisActions" hidden>
+<strong id="selectionTotal"></strong>
+<button id="approveChanges">選択した設定を反映</button>
+<button class="secondary" id="rejectChanges">選択した設定を却下</button>
+</div>
+</dialog>
 <dialog id="refDialog">
 <div class="row"><h2>参照資料と人物情報</h2><button class="secondary" id="doneRefs">閉じる</button></div>
 <p>チェックした資料を相談・推敲に使います。引用箇所と質問は常に送ります。</p>
@@ -124,6 +136,7 @@ let model=JSON.parse($('payload').textContent);
 let styleDirty=false;
 __EDITOR__
 __WRITER__
+__ANALYSIS__
 __APP__
 </script>
 </body></html>

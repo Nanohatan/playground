@@ -51,7 +51,8 @@ def validate(rows, changes):
 
 
 def commit(db, expected, changes):
-    db.execute("BEGIN IMMEDIATE")
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
     token, rows = snapshot(db)
     if token != expected:
         raise ValueError("別の変更がありました。再度提案を作成してください。")
@@ -199,6 +200,9 @@ def edit_character(db, payload):
 
 
 def action(root, db, route, payload):
+    if route.startswith("/analysis/"):
+        import analysis
+        return analysis.handle(root, db, route, payload, ask)
     if route == "/character/describe":
         raw = decode_portrait(payload.get("portrait"))
         result = ask("添付画像の主な人物について、日本語の小説の外見設定として、髪型・髪色、目、"

@@ -126,3 +126,11 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(self.value(),"自分")
         with self.assertRaises(ValueError):
             call("switch",id="../bad")
+
+    def test_analysis_backup(self):
+        with self.db:
+            self.db.execute("INSERT INTO analyses(id,source,fingerprint,result) VALUES('x','doc','v','{}')")
+        before = self.request('reset')['saved']
+        self.assertIsNone(self.db.execute("SELECT id FROM analyses").fetchone())
+        self.request('restore',name=before)
+        self.assertEqual(self.db.execute("SELECT id FROM analyses").fetchone()[0],'x')

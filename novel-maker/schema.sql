@@ -96,3 +96,9 @@ CREATE TABLE IF NOT EXISTS active_project(
 CREATE TABLE IF NOT EXISTS portraits(
     entity_id INTEGER PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
     jpeg BLOB NOT NULL, digest TEXT NOT NULL);
+
+-- Proposals are never joined to wiki or included in the writing context.
+CREATE TABLE IF NOT EXISTS analyses(
+    id TEXT PRIMARY KEY, source TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fingerprint TEXT NOT NULL, result TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS analyses_source ON analyses(source,created);

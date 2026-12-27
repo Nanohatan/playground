@@ -28,6 +28,7 @@ const html=fs.readFileSync(base+'wiki.html','utf8')
  .replace('__FORMS__',fs.readFileSync(base+'edit.html','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
+ .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))
  .replace('__APP__',fs.readFileSync(base+'portal/app.js','utf8'));
 const data={entities:[{id:1,name:'澪'},{id:2,name:'港'},{id:3,name:'律'}],relation_types:[{id:1,name:'所属',category:'所属'},{id:2,name:'兄',category:'家族'}],
  relationships:[{source_id:1,target_id:2,type_id:1,subject:'澪',target:'港',predicate:'所属',category:'所属'},
@@ -234,4 +235,27 @@ test('人物画像の説明は提案を編集して反映した後にだけ保�
  e.personName.value='美緒';
  await e.personForm.onsubmit({preventDefault(){}});
  assert.deepEqual(calls[1][1],{name:'澪',newName:'美緒',token:'v',values:{外見:'長い黒髪'}});
+});
+test('原稿レビューは未選択で開始し、選択した候補だけを却下できる',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ visit('#/draft/a');
+ e.analysisDialog.showModal=()=>{};
+ win.confirm=()=>true;
+ const report={run:'abc',runs:[{id:'abc',date:'2026-01-02 10:00:00'}],review:['構成'],conflicts:[],changes:
+  ['私','僕'].map(value=>({status:'pending',change:{subject:'澪',predicate:'一人称',value},quote:'海',line:1,related:[]}))};
+ const sent=[];
+ win.fetch=async(url,{body})=>{
+  sent.push([url,JSON.parse(body)]);
+  return {ok:true,json:async()=>report};
+ };
+ await e.reviewDraft.onclick();
+ assert.equal(e.approveChanges.disabled,true);
+ const second=e.analysisBody.children.at(-1).children[0].children[0];
+ second.checked=true;second.onchange();
+ assert.equal(e.approveChanges.disabled,false);
+ await e.rejectChanges.onclick();
+ assert.equal(sent[1][0],'/analysis/decide');
+ assert.deepEqual(sent[1][1].indices,[1]);
+ assert.equal(sent[1][1].decision,'reject');
+ assert.equal(e.prose.value,'遠い海');
 });
