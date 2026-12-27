@@ -115,6 +115,12 @@ def propose(db, instruction):
 
 
 def action(root, db, route, payload):
+    if route == "/synopsis":
+        synopsis = payload["text"].strip()
+        if len(synopsis) > 5000:
+            raise ValueError("あらすじは5000文字以内にしてください。")
+        db.execute("INSERT OR REPLACE INTO project_info VALUES(1,?)", (synopsis,))
+        return {"ok": True}
     if route.startswith("/outline/"):
         import outline
         return outline.handle(root, db, route, payload, ask)

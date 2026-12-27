@@ -1,184 +1,32 @@
-<!doctype html>
-<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
-<title>執筆室</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f7f5ee;color:#203d39;font:15px/1.75 system-ui,sans-serif}
-header{background:#173c3c;color:white;border-bottom:3px solid #bc9958;padding:15px 6%;display:flex;justify-content:space-between}
-header b,h1,h2{font-family:"Yu Mincho",serif}header b{font-size:21px}a{color:inherit}main{max-width:900px;padding:22px;margin:auto}
-nav{display:flex;gap:8px;border-bottom:1px solid #cacabc}button{font:inherit;font-weight:600;border:0;background:#1c5752;color:white;border-radius:6px;padding:9px 19px;cursor:pointer}
-nav button{color:#45665f;background:none;border-radius:0}nav button[aria-selected=true]{color:#123b38;border-bottom:3px solid #a47c38}
-button:disabled{opacity:.55;cursor:wait}h1{font-size:26px;margin-bottom:4px}h2{font-size:20px;margin:18px 0 8px}
-p{margin:0 0 12px;color:#54665f}textarea{width:100%;font:inherit;padding:14px;border:1px solid #b7c6ba;border-radius:6px;background:#fffefa;resize:vertical;color:inherit}
-label{display:block;font-weight:600;margin:16px 0 5px}small{display:block;color:#735935;margin-bottom:10px}
-article{padding:14px 18px;background:white;border:1px solid #dbdccf;border-radius:8px;margin:10px 0;overflow-wrap:anywhere}
-article div{white-space:pre-wrap;padding:8px;background:#edf6ee}article p{margin:8px 0;background:#fbf0e9;padding:8px;white-space:pre-wrap}
-output{display:block;padding:12px 0;font-weight:600}input{max-width:100%}
-nav,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.bar{margin:12px 0}#episode{padding:9px;width:85px;font:inherit}
-#state{color:#835f30}#heading{font-size:21px}
-#outline article header{background:none;color:inherit;padding:0;border:0;align-items:center;gap:6px}
-#outline article header b{flex:1;font-size:17px}
-#outline article header button,.sub{padding:6px 10px;background:#e6eee9;color:#234c45}
-#outline article p{background:none;padding:2px 0}
-summary{cursor:pointer;color:#42645d}#outline textarea{font-weight:400}
-@media(max-width:600px){nav button{padding:9px 5px;font-size:14px}main{padding:14px}}
-</style>
-<header><b>執筆室</b><a href="/">物語事典に戻る</a></header>
-<main><nav><button aria-selected="true" id="editTab">設定の修正</button><button aria-selected="false" id="styleTab">文体の見本</button><button id="outlineTab" aria-selected="false">アウトライン</button></nav><section id="outline" hidden>
-<h1>小イベントを組み立てる</h1>
-<p>人物の行動で状況が一つ変わるところまでを、1件として考えます。</p>
+<section id="outline" hidden>
+<h1>プロット編集</h1>
+<p>人物の行動で状況が一つ変わるところまでを、1つの展開として考えます。</p>
 <div class="bar"><strong id="heading"></strong><span id="state"></span></div>
 <div class="bar"><input type="number" value="1" min="1" max="9999" id="episode" aria-label="読み込む話数"><button id="loadPlan">この話を開く</button></div>
 <div id="planner" hidden>
-<label for="goal">この話の狙い・次に起こしたいこと</label>
+<label for="goal">この話の目的</label>
 <textarea id="goal" rows="3" maxlength="2000" placeholder="例　初対面の二人が互いの素性を知らないまま、ひとつだけ秘密を共有する。"></textarea>
-<h2>採用した流れ</h2><div id="timeline"></div>
-<div class="bar"><button id="manual" class="sub">＋ 自分で追加</button><button id="savePlan">この話を保存</button></div>
+<h2>現在のプロット</h2><div id="timeline"></div>
+<div class="bar"><button id="manual" class="sub">＋ 展開を追加</button><button id="savePlan">この話を保存</button></div>
 <small id="command"></small>
 <h2>次の展開</h2>
-<p>現在の流れの末尾から提案します。狙い、採用中の案、MCP の設定と直近の要約、設定資料、執筆指示を Codex に送ります。</p>
-<div class="bar"><button id="alternatives">次の一手を3案</button><button id="sequence">続く4件を提案</button></div>
+<p>現在の流れの末尾から提案します。この話の目的、現在のプロット、作品の設定と直近の要約、設定資料、執筆指示を Codex に送ります。</p>
+<div class="bar"><button id="alternatives">展開を3案生成</button><button id="sequence">続きの展開を4つ生成</button></div>
 <div id="options"></div>
 </div></section>
 
-<section id="edit"><h1>物語の設定を編集</h1><p>人物、場所、関係などの変更を文章で依頼できます。提案を確認するまで設定は変わりません。</p>
+<section id="edit" hidden><h1>設定編集</h1><p>人物、場所、関係などの変更を文章で依頼できます。提案を確認するまで設定は変わりません。</p>
 <label for="request">変更したいこと</label>
 <textarea id="request" rows="5" maxlength="3000" placeholder="例　主人公の一人称を「私」に変更。弟との関係に「手紙を毎月送っている」を追加。"></textarea>
 <small>現在の設定と依頼文を Codex に送信します。旧稿の本文・引用・文体見本は含みません。</small>
 <button id="propose">修正案を作る</button>
 <div id="preview" hidden><h2>変更内容</h2><div id="changes"></div>
-<button id="apply">確認した変更を保存</button> <button id="cancel">破棄</button></div></section>
-<section id="style" hidden><h1>文体の見本</h1><p>見本から語り口や文章のリズムを抽出します。物語の設定は変更しません。</p>
+<button id="apply">変更を適用</button> <button id="cancel">破棄</button></div></section>
+<section id="style" hidden><h1>文体設定</h1><p>見本から語り口や文章のリズムを抽出します。物語の設定は変更しません。</p>
 <label for="sample">見本を貼り付けるか、テキストファイルを選択</label>
 <input id="file" type="file" accept=".txt,.md"><textarea id="sample" rows="5" maxlength="30000" placeholder="参考にしたい箇所を入力"></textarea>
 <small>「文体を分析」でこの抜粋だけを Codex に送ります。最大3万文字。見本はアプリに保存しません。</small>
 <button id="analyze">文体を分析</button>
-<label for="notes">執筆で使う文体メモ</label><textarea id="notes" rows="7" maxlength="3000"></textarea>
+<label for="notes">文体の指定</label><textarea id="notes" rows="7" maxlength="3000"></textarea>
 <small>人物名や筋書きが入っていないか確認して保存してください。空欄で保存すると文体指定を解除します。</small>
-<button id="save">文体メモを保存</button></section>
-<output id="status" aria-live="polite"></output></main>
-<script>
-const $=id=>document.getElementById(id);
-let proposal=null;
-function reset(){proposal=null;$('preview').hidden=true;$('changes').replaceChildren()}
-const tabs=['edit','style','outline'];
-function select(tab){
- for(const id of tabs){
-  $(id).hidden=id!==tab;
-  $(id+'Tab').setAttribute('aria-selected',id===tab);
- }
- $('status').textContent='';
- if(tab==='outline'&&!episode)loadPlan();
-}
-for(const id of tabs)$(id+'Tab').onclick=()=>{location.hash=id};
-window.onhashchange=()=>select(tabs.includes(location.hash.slice(1))?location.hash.slice(1):'edit');
-const labels={title:'見出し',trigger:'きっかけ',action:'行動',change:'変化'};
-let episode=0,revision=0,events=[],dirty=false;
-function changed(){
- dirty=true;$('state').textContent='未保存';$('options').replaceChildren();$('status').textContent='';
-}
-function control(parent,label,fn){
- const b=show(parent,'button',label);b.onclick=fn;return b;
-}
-function drawPlan(){
- const box=$('timeline');box.replaceChildren();
- if(!events.length)show(box,'p','まだイベントはありません。下のボタンで提案を受けるか、自分で追加できます。');
- events.forEach((e,i)=>{
-  const card=show(box,'article','');
-  const top=show(card,'header','');
-  const summary=show(top,'b',(i+1)+'　'+(e.title||'新しいイベント'));
-  if(i)control(top,'↑',()=>move(i,-1));
-  if(i<events.length-1)control(top,'↓',()=>move(i,1));
-  control(top,'外す',()=>{events.splice(i,1);changed();drawPlan()});
-  const details=show(card,'details','');
-  show(details,'summary',e.change||'内容を編集');
-  details.open=!e.title;
-  for(const [key,label] of Object.entries(labels)){
-   const item=show(details,'label',label);
-   const field=show(item,'textarea','');field.value=e[key];field.rows=key==='title'?1:2;field.maxLength=500;
-   field.oninput=()=>{e[key]=field.value;changed();
-    summary.textContent=(i+1)+'　'+e.title;
-    details.querySelector('summary').textContent=e.change||'内容を編集';
-   };
-  }
- });
-}
-function move(i,d){events.splice(i+d,0,events.splice(i,1)[0]);changed();drawPlan()}
-function add(items){
- if(events.length+items.length>50){$('status').textContent='1話は50件までです。';return}
- events.push(...items);changed();drawPlan();$('timeline').lastChild.scrollIntoView({block:'nearest'});
-}
-function loadPlan(){
- if(dirty&&!confirm('未保存の編集を破棄して読み込みますか？'))return;
- const n=Number($('episode').value);
- run('/outline/load',{episode:n},data=>{
-  episode=n;events=data.events;revision=data.revision;dirty=false;
-  $('heading').textContent='第'+episode+'話';$('goal').value=data.goal;
-  $('state').textContent=revision?'保存済み':'新規';
-  $('command').textContent='保存後の執筆コマンド　python rewrite.py --episode '+episode+' --outline';
-  $('planner').hidden=false;$('options').replaceChildren();drawPlan();
- });
-}
-function plan(){return {episode,revision,goal:$('goal').value,events}}
-$('loadPlan').onclick=loadPlan;$('goal').oninput=changed;
-$('manual').onclick=()=>add([{title:'',trigger:'',action:'',change:''}]);
-$('savePlan').onclick=()=>run('/outline/save',plan(),data=>{
- revision=data.revision;dirty=false;$('state').textContent='保存済み';
- $('status').textContent='第'+episode+'話の構成を保存しました。';
-});
-function suggest(mode){
- run('/outline/suggest',{...plan(),mode},data=>{
-  const box=$('options');box.replaceChildren();
-  show(box,'h2',mode==='next'?'ひとつ選んで追加':'順に続く4件');
-  data.events.forEach((e,i)=>{
-   const card=show(box,'article','');
-   show(card,'b',(i+1)+'　'+e.title);
-   for(const k of ['trigger','action','change'])show(card,'p',labels[k]+'　'+e[k]);
-   if(mode==='next')control(card,'この案を採用',()=>add([e]));
-  });
-  if(mode==='sequence')control(box,'4件を追加して編集',()=>add(data.events));
-  box.scrollIntoView({block:'start'});
- });
-}
-$('alternatives').onclick=()=>suggest('next');$('sequence').onclick=()=>suggest('sequence');
-window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
-$('request').oninput=reset;$('cancel').onclick=()=>{reset();$('status').textContent='破棄しました。'};
-$('file').onchange=async()=>{
- const file=$('file').files[0];if(!file)return;
- $('sample').value=(await file.slice(0,140000).text()).slice(0,30000);
- $('status').textContent='読み込みました。分析する範囲を確認してください。';
-};
-function show(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
-function value(r){return r?r.value+(r.target?'　→ '+r.target:''):'未登録'}
-async function run(path,body,done){
- const controls=document.querySelectorAll('textarea,button,input');controls.forEach(e=>e.disabled=true);
- $('status').textContent='処理中です…';
- try{
- const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1'},body:JSON.stringify(body)});
- const data=await response.json();if(!response.ok)throw Error(data.error);
- $('status').textContent='';done(data);
- }catch(e){$('status').textContent=e.message}
- finally{controls.forEach(e=>e.disabled=false)}
-}
-$('propose').onclick=()=>{reset();run('/propose',{text:$('request').value},p=>{
- proposal=p;
- p.changes.forEach((r,i)=>{
- const card=show($('changes'),'article','');
- show(card,'b',r.kind+'　'+r.subject+' ／ '+r.predicate);
- show(card,'p','変更前　'+value(p.before[i]));show(card,'div','変更後　'+value(r));
- });
- $('preview').hidden=false;
-})};
-$('apply').onclick=()=>run('/apply',proposal,()=>{
- reset();$('request').value='';$('status').textContent='保存しました。物語事典で確認できます。';
-});
-$('analyze').onclick=()=>run('/style',{text:$('sample').value},d=>{
- $('notes').value=d.notes;$('status').textContent='分析結果を確認し、必要な箇所を編集してください。まだ保存されていません。';
-});
-$('save').onclick=()=>run('/style-save',{text:$('notes').value},()=>{$('status').textContent='文体メモを更新しました。'});
-$('notes').value=__NOTES__;
-const person=new URLSearchParams(location.search).get('subject');
-if(person)$('request').value=person+'の';
-window.onhashchange();
-</script></html>
+<button id="save">文体の指定を保存</button></section>

@@ -1,6 +1,8 @@
 """Build a standalone local wiki or serve its live view inside the Dev Container."""
 import argparse
 import subprocess
+import re
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 import editor
@@ -13,18 +15,45 @@ root = Path(__file__).resolve().parent
 data = root / "data"
 
 
-def render(db):
+def manuscripts(db, directory):
+    drafts = []
+    if directory:
+        for path in (directory / "manuscript/rewrite").glob("episode-*.md"):
+            match = re.fullmatch(r"episode-(\d+)(?:-.*)?\.md", path.name)
+            if match and path.is_file() and not path.is_symlink():
+                stamp = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+                drafts.append(dict(id=path.name, episode=int(match[1]),
+                                   date=stamp.isoformat(), body=path.read_text()))
+        drafts.sort(key=lambda d: d["date"], reverse=True)
+    scenes = [dict(id=f"scene-{r['id']}", scene=r["id"], body=r["body"])
+              for r in db.execute("SELECT id,body FROM scenes WHERE id>0 ORDER BY id")]
+    return drafts + scenes
+
+
+def render(db, directory=None):
     db.row_factory = sqlite3.Row
     title = db.execute("SELECT title FROM work LIMIT 1").fetchone()
-    rows = db.execute("SELECT * FROM wiki ORDER BY scene, wiki.subject, predicate")
-    payload = dict(title=title[0] if title else "物語事典", rows=[dict(r) for r in rows])
+    rows = db.execute("SELECT * FROM wiki ORDER BY scene,subject,predicate")
+    logs = [dict(date=r["edited_at"].replace(" ", "T")+"Z",
+                 before=json.loads(r["previous"] or "null"), after=json.loads(r["updated"]))
+            for r in db.execute("SELECT * FROM edit_log ORDER BY id DESC")]
+    plans = {str(r["episode"]): json.loads(r["plan"]) for r in db.execute("SELECT * FROM outlines")}
+    synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
+    notes = directory / "source/style.md" if directory else None
+    payload = dict(title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+                   logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
+                   notes=notes.read_text() if notes and notes.is_file() else "",
+                   drafts=manuscripts(db, directory))
     template = (root / "wiki.html").read_text()
+    for key, path in (("FORMS", "edit.html"), ("CSS", "portal/layout.css"),
+                      ("EDITOR", "portal/editor.js"), ("APP", "portal/app.js")):
+        template = template.replace("__"+key+"__", (root / path).read_text())
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 
 
 def page():
     with sqlite3.connect(f"file:{data}/story.sqlite?mode=ro", uri=True) as db:
-        return render(db).encode()
+        return render(db, root).encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,12 +68,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path == "/":
+        if path in ("/", "/edit"):
             return self.send(page())
-        if path == "/edit":
-            notes = root / "source/style.md"
-            raw = json.dumps(notes.read_text() if notes.exists() else "").replace("<", r"\u003c")
-            return self.send((root / "edit.html").read_text().replace("__NOTES__", raw).encode())
         self.send_error(404)
 
     def do_POST(self):

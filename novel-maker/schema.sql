@@ -23,3 +23,6 @@ CREATE TABLE IF NOT EXISTS outlines(
     episode INTEGER PRIMARY KEY CHECK(episode > 0),
     revision INTEGER NOT NULL,
     plan TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS project_info(
+    id INTEGER PRIMARY KEY CHECK(id=1), synopsis TEXT NOT NULL);

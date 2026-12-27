@@ -1,0 +1,106 @@
+let proposal=null;
+function reset(){proposal=null;$('preview').hidden=true;$('changes').replaceChildren()}
+const labels={title:'見出し',trigger:'きっかけ',action:'行動',change:'変化'};
+let episode=0,revision=0,events=[],dirty=false;
+function changed(){
+ dirty=true;$('state').textContent='未保存';$('options').replaceChildren();$('status').textContent='';
+}
+function control(parent,label,fn){
+ const b=show(parent,'button',label);b.onclick=fn;return b;
+}
+function drawPlan(){
+ const box=$('timeline');box.replaceChildren();
+ if(!events.length)show(box,'p','まだ展開はありません。下のボタンで提案を受けるか、自分で追加できます。');
+ events.forEach((e,i)=>{
+  const card=show(box,'article','');
+  const top=show(card,'header','');
+  const summary=show(top,'b',(i+1)+'　'+(e.title||'新しい展開'));
+  if(i)control(top,'↑',()=>move(i,-1));
+  if(i<events.length-1)control(top,'↓',()=>move(i,1));
+  control(top,'削除',()=>{events.splice(i,1);changed();drawPlan()});
+  const details=show(card,'details','');
+  show(details,'summary',e.change||'内容を編集');
+  details.open=!e.title;
+  for(const [key,label] of Object.entries(labels)){
+   const item=show(details,'label',label);
+   const field=show(item,'textarea','');field.value=e[key];field.rows=key==='title'?1:2;field.maxLength=500;
+   field.oninput=()=>{e[key]=field.value;changed();
+    summary.textContent=(i+1)+'　'+e.title;
+    details.querySelector('summary').textContent=e.change||'内容を編集';
+   };
+  }
+ });
+}
+function move(i,d){events.splice(i+d,0,events.splice(i,1)[0]);changed();drawPlan()}
+function add(items){
+ if(events.length+items.length>50){$('status').textContent='1話は50件までです。';return}
+ events.push(...items);changed();drawPlan();$('timeline').lastChild.scrollIntoView({block:'nearest'});
+}
+function loadPlan(){
+ if(dirty&&!confirm('未保存の編集を破棄して読み込みますか？'))return;
+ const n=Number($('episode').value);
+ run('/outline/load',{episode:n},data=>{
+  episode=n;put('episode',n);events=data.events;revision=data.revision;dirty=false;
+  $('heading').textContent='第'+episode+'話';$('goal').value=data.goal;
+  $('state').textContent=revision?'保存済み':'新規';
+  $('command').textContent='保存後の執筆コマンド　python rewrite.py --episode '+episode+' --outline';
+  $('planner').hidden=false;$('options').replaceChildren();drawPlan();
+ });
+}
+function plan(){return {episode,revision,goal:$('goal').value,events}}
+$('loadPlan').onclick=loadPlan;$('goal').oninput=changed;
+$('manual').onclick=()=>add([{title:'',trigger:'',action:'',change:''}]);
+$('savePlan').onclick=()=>run('/outline/save',plan(),data=>{
+ model.plans[episode]=JSON.parse(JSON.stringify(plan()));indexData();revision=data.revision;dirty=false;$('state').textContent='保存済み';
+ $('status').textContent='第'+episode+'話の構成を保存しました。';
+});
+function suggest(mode){
+ run('/outline/suggest',{...plan(),mode},data=>{
+  const box=$('options');box.replaceChildren();
+  show(box,'h2',mode==='next'?'ひとつ選んで追加':'連続する4つの展開');
+  data.events.forEach((e,i)=>{
+   const card=show(box,'article','');
+   show(card,'b',(i+1)+'　'+e.title);
+   for(const k of ['trigger','action','change'])show(card,'p',labels[k]+'　'+e[k]);
+   if(mode==='next')control(card,'この案を採用',()=>add([e]));
+  });
+  if(mode==='sequence')control(box,'4つの展開を追加して編集',()=>add(data.events));
+  box.scrollIntoView({block:'start'});
+ });
+}
+$('alternatives').onclick=()=>suggest('next');$('sequence').onclick=()=>suggest('sequence');
+window.onbeforeunload=e=>{if(dirty||styleDirty){e.preventDefault();e.returnValue=''}};
+$('request').oninput=reset;$('cancel').onclick=()=>{reset();$('status').textContent='破棄しました。'};
+$('file').onchange=async()=>{
+ const file=$('file').files[0];if(!file)return;
+ $('sample').value=(await file.slice(0,140000).text()).slice(0,30000);
+ $('status').textContent='読み込みました。分析する範囲を確認してください。';
+};
+function show(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function value(r){return r?r.value+(r.target?'　→ '+r.target:''):'未登録'}
+async function run(path,body,done){
+ const controls=document.querySelectorAll('#forms textarea,#forms button,#forms input,#saveIntro');controls.forEach(e=>e.disabled=true);
+ $('status').textContent='処理中です…';
+ try{
+ const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1'},body:JSON.stringify(body)});
+ const data=await response.json();if(!response.ok)throw Error(data.error);
+ $('status').textContent='';done(data);
+ }catch(e){$('status').textContent=e.message}
+ finally{controls.forEach(e=>e.disabled=false)}
+}
+$('propose').onclick=()=>{reset();run('/propose',{text:$('request').value},p=>{
+ proposal=p;
+ p.changes.forEach((r,i)=>{
+ const card=show($('changes'),'article','');
+ show(card,'b',r.kind+'　'+r.subject+' ／ '+label(r.predicate));
+ show(card,'p','変更前　'+value(p.before[i]));show(card,'div','変更後　'+value(r));
+ });
+ $('preview').hidden=false;
+})};
+$('apply').onclick=()=>run('/apply',proposal,()=>{
+ reset();$('request').value='';refreshData();$('status').textContent='変更を適用しました。';
+});
+$('analyze').onclick=()=>run('/style',{text:$('sample').value},d=>{
+ $('notes').value=d.notes;styleDirty=true;$('status').textContent='分析結果を確認し、必要な箇所を編集してください。まだ保存されていません。';
+});
+$('save').onclick=()=>run('/style-save',{text:$('notes').value},()=>{styleDirty=false;$('status').textContent='文体の指定を更新しました。'});

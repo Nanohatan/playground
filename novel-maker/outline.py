@@ -13,10 +13,10 @@ MODES = {
 
 def validate(events):
     if not isinstance(events, list) or len(events) > 50:
-        raise ValueError("小イベントは1話につき50件までです。")
+        raise ValueError("展開は1話につき50件までです。")
     for event in events:
         if not isinstance(event, dict) or set(event) != set(FIELDS):
-            raise ValueError("小イベントの項目が不足しています。再提案してください。")
+            raise ValueError("展開の項目が不足しています。再提案してください。")
         for key in FIELDS:
             value = event[key]
             if not isinstance(value, str) or not value.strip() or len(value) > 500:
