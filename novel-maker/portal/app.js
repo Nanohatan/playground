@@ -10,6 +10,7 @@ const grid=(main,side)=>'<div class="grid"><div class="stack">'+main+'</div><asi
 const date=d=>d?new Date(d).toLocaleDateString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit'}):'未登録';
 const unique=items=>[...new Set(items)];
 const paths={
+ art:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0 0 .1',
  consult:'M4 3h16v14H9l-5 4V3ZM8 8h8M8 12h5',
  home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',
  people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7m1 4q4 1 4 6',
@@ -25,7 +26,7 @@ const paths={
  book:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15'
 };
 const icon=id=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
-const menus={home:'ホーム',people:'登場人物',world:'世界設定',graph:'相関図',consult:'作品相談',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
+const menus={home:'ホーム',people:'登場人物',world:'世界設定',art:'コンセプトアート',graph:'相関図',consult:'作品相談',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
 const tabs={summary:'概要',voice:'話し方',relations:'人物関係',events:'作中の出来事',sources:'出典',history:'変更履歴'};
 const rename={'基本性格':'性格','小ネタ':'補足情報','作中の動向':'作中の出来事','作中の記録':'関連する記述','過去の記録':'変更履歴','未確認':'未登録'};
 const label=k=>Object.hasOwn(rename,k)?rename[k]:k;
@@ -176,6 +177,7 @@ function graphPage(name){
 function detail(n,tab){
  const own=facts(n), isPerson=person(n),rel=connections(n);
  const sections={...tabs};
+ if(isPerson)sections.art='コンセプトアート';
  if(!isPerson){delete sections.voice;sections.relations='関連項目'}
  if(!Object.hasOwn(sections,tab))tab='summary';
  const navTabs='<div class="tabs">'+Object.entries(sections).map(([id,t])=>'<a href="'+route(n,id)+'" '+(tab===id?'aria-current="page"':'')+'>'+t+'</a>').join('')+'</div>';
@@ -190,6 +192,7 @@ function detail(n,tab){
   const rest=own.filter(r=>!top.includes(r)&&(!isPerson||!speech(r)));
   body=(top.length?box('基本情報',fields(top)):'')+(rest.length?box(top.length?'補足情報':'基本情報',fields(rest)):'')||empty();
  }
+ if(tab==='art')body=artGallery(String(model.entities.find(e=>e.name===n)?.id),true);
  if(tab==='voice')body=box('話し方',fields(voice.map(predicate=>own.find(r=>r.predicate===predicate)||{predicate,value:'未登録'}).concat(own.filter(r=>speech(r)&&!voice.includes(r.predicate)))));
  if(tab==='relations')body=box(sections[tab],graph(n));
  if(tab==='events')body=box('作中の出来事',own.filter(event).sort((a,b)=>a.scene-b.scene||parseInt(a.lines)-parseInt(b.lines)).map(r=>'<div class="list-item"><small>'+esc(showTime(r))+'</small><b>'+esc(label(r.predicate))+'</b>　'+esc(r.value)+'</div>').join('')||empty());
@@ -285,10 +288,14 @@ function render(){
  }else if(isDetail)html=detail(arg,tab);
  else if(section==='world'||section==='people')html=library(section==='people');
  else if(section==='draft')html=draftPage(arg);
+ else if(section==='art')html=artGallery(arg);
  else if(section==='graph')html=graphPage(arg);
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
+ if($('artFilter'))$('artFilter').onchange=e=>location.hash=path('art',e.target.value);
+ if($('addArt'))$('addArt').onclick=e=>openArt(null,Number(e.currentTarget.dataset.person));
+ document.querySelectorAll('[data-art-id]').forEach(b=>b.onclick=()=>openArt(model.art.find(a=>a.id===b.dataset.artId)));
  $('consultation').hidden=!online||section!=='consult';
  if(!$('consultation').hidden)openConsultation();
  bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
@@ -640,4 +647,78 @@ function portraitEditor(name,field){
  $('usePortrait').onclick=()=>apply(false);
  $('appendPortrait').onclick=()=>apply(true);
  return state;
+}
+
+function artGallery(filter='',embedded=false){
+ const persons=model.entities.filter(e=>person(e.name));
+ const id=Number(filter);
+ const all=model.art||[];
+ const items=all.filter(a=>filter==='none'?!a.tags.length:!id||a.tags.includes(id));
+ const options=persons.map(p=>'<option value="'+p.id+'" '+(p.id===id?'selected':'')+'>'+esc(p.name)+'</option>').join('');
+ const picker=embedded?'':'<select id="artFilter" aria-label="人物で絞り込み"><option value="">すべての人物</option><option value="none" '+(filter==='none'?'selected':'')+'>タグなし</option>'+options+'</select>';
+ const tools='<div class="bar">'+picker+(online?'<button id="addArt" data-person="'+(id||0)+'">＋ 画像を追加</button>':'')+'</div>';
+ const cards=items.map(a=>{
+  const tags=a.tags.map(t=>model.entities.find(e=>e.id===t)).filter(Boolean).map(p=>person(p.name)?link(route(p.name,'art'),p.name,'pill'):'<span class="pill">'+esc(p.name)+'</span>').join(' ');
+  return '<article class="box artCard"><button class="artOpen" data-art-id="'+esc(a.id)+'"><img loading="lazy" alt="" src="'+esc(a.src)+'"><strong>'+esc(a.title)+'</strong></button><div>'+ (tags||'<small>タグなし</small>')+'</div></article>';
+ }).join('');
+ return (embedded?tools:title('コンセプトアート　'+items.length,tools))+
+  (cards?'<div class="artGrid">'+cards+'</div>':empty('画像はまだありません。'));
+}
+
+function openArt(item,personId){
+ const dialog=$('artDialog'),file=$('artFile'),preview=$('artPreview'),name=$('artName');
+ const msg=$('artMessage'),tags=$('artTags'),search=$('artSearch');
+ const selected=new Set(item?item.tags:personId?[personId]:[]);
+ $('artHeading').textContent=item?'コンセプトアート':'画像を追加';
+ $('artUpload').hidden=!!item;$('artDelete').hidden=!item||!online;
+ $('artSave').hidden=!online;name.readOnly=!online;
+ file.value='';name.value=item?.title||'';search.value='';msg.textContent='';
+ preview.hidden=!item;preview.removeAttribute('src');
+ if(item)preview.src=item.src;
+ const people=model.entities.filter(p=>person(p.name)||selected.has(p.id));
+ function draw(){
+  tags.replaceChildren();
+  if(!people.length)show(tags,'small','登場人物を登録するとタグを付けられます。');
+  for(const p of people){
+   if(!p.name.includes(search.value.trim())&&!selected.has(p.id))continue;
+   const label=show(tags,'label',''),check=show(label,'input','');
+   check.type='checkbox';check.checked=selected.has(p.id);check.disabled=!online;
+   check.onchange=()=>check.checked?selected.add(p.id):selected.delete(p.id);
+   show(label,'span',p.name);
+  }
+ }
+ search.oninput=draw;draw();
+ let image=null,busy=false;
+ function lock(value){
+  busy=value;$('artForm').inert=value;
+ }
+ file.onchange=async()=>{
+  const f=file.files[0];image=null;preview.hidden=true;
+  if(!f)return;
+  lock(true);msg.textContent='画像を読み込み中…';
+  try{
+   image=await readPortrait(f);preview.src=image;preview.hidden=false;
+   if(!name.value.trim())name.value=f.name.replace(/\.[^.]+$/,'').slice(0,150);
+   msg.textContent='';
+  }catch(e){msg.textContent=e.message}
+  finally{lock(false)}
+ };
+ async function submit(remove){
+  if(!online||busy)return;
+  if(!item&&!image){msg.textContent='画像を選択してください。';return}
+  if(remove&&!confirm('「'+item.title+'」を削除しますか？ 人物設定は残ります。'))return;
+  const body=item?{id:item.id,revision:item.revision}:{image};
+  if(!remove)Object.assign(body,{title:name.value,tags:[...selected]});
+  lock(true);msg.textContent='処理中…';
+  try{
+   await portalRequest(remove?'/art/delete':'/art/save',body);
+   dialog.close();await refreshData();
+  }catch(e){msg.textContent=e.message}
+  finally{lock(false)}
+ }
+ $('artForm').onsubmit=e=>{e.preventDefault();return submit(false)};
+ $('artDelete').onclick=()=>submit(true);
+ $('artClose').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ dialog.showModal();dialog.scrollTop=0;
 }

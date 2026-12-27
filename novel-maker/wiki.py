@@ -5,6 +5,7 @@ import subprocess
 import manuscripts as drafts_api
 from urllib.parse import urlsplit
 
+import artwork
 import editor
 import cli_status
 import threading
@@ -33,7 +34,7 @@ def manuscripts(db, directory):
     return drafts + scenes
 
 
-def render(db, directory=None):
+def render(db, directory=None, embed=False):
     db.row_factory = sqlite3.Row
     if directory:
         directory = project.files(directory, db)
@@ -54,7 +55,7 @@ def render(db, directory=None):
     notes = directory / "source/style.md" if directory else None
     portraits = {r["name"]:"data:image/jpeg;base64,"+base64.b64encode(r["jpeg"]).decode("ascii")
                  for r in db.execute("SELECT name,jpeg FROM portraits JOIN entities ON entities.id=entity_id")}
-    payload = dict(portraits=portraits, editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+    payload = dict(art=artwork.catalog(db, embed), portraits=portraits, editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
@@ -66,15 +67,15 @@ def render(db, directory=None):
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 
 
-def page():
+def page(embed=False):
     with sqlite3.connect(f"file:{data}/story.sqlite?mode=ro", uri=True) as db:
-        return render(db, root).encode()
+        return render(db, root, embed).encode()
 
 
 class Handler(BaseHTTPRequestHandler):
     def send(self, body, code=200, mime="text/html"):
         self.send_response(code)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime.startswith("image/") else mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Length", str(len(body)))
@@ -85,6 +86,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/", "/edit"):
             return self.send(page())
+        if path.startswith("/art/image/"):
+            with sqlite3.connect(f"file:{data}/story.sqlite?mode=ro", uri=True) as db:
+                row = db.execute("SELECT jpeg FROM concept_art WHERE id=?", (path.split("/")[-1],)).fetchone()
+            if row:
+                return self.send(row[0], mime="image/jpeg")
         self.send_error(404)
 
     def do_POST(self):
@@ -96,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            limit = 3200000 if self.path.startswith("/character/") else 2000000 if self.path.startswith("/draft/") else 512000
+            limit = 3200000 if self.path.startswith(("/character/","/art/")) else 2000000 if self.path.startswith("/draft/") else 512000
             if not 0 < size <= limit:
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
@@ -132,7 +138,7 @@ if __name__ == "__main__":
             db.executescript((root / "import.sql").read_text())
     output = root / "private/index.html"
     output.parent.mkdir(exist_ok=True)
-    output.write_bytes(page())
+    output.write_bytes(page(embed=True))
     print(output)
     if args.serve:
         ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()

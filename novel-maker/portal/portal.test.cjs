@@ -335,3 +335,22 @@ test('人物追加では選んだ提案だけを保存し、入力済みの内�
  await e.personForm.onsubmit({preventDefault(){}});
  assert.deepEqual(request,{url:'/character/create',name:'灯',token:'v',values:{概要:'自分の設定',基本性格:'慎重'}});
 });
+test('コンセプトアートを人物別に絞り込み、タグを編集できる', async()=>{
+ const art=[{id:'a',title:'二人の旅',tags:[1,3],src:'/art/image/a',revision:1},
+            {id:'b',title:'風景',tags:[],src:'/art/image/b',revision:1}];
+ const {visit,elements:e,win}=load(html,{...data,art});
+ assert.match(visit('#/art'),/風景/);
+ assert.doesNotMatch(visit('#/art/1'),/風景/);
+ assert.doesNotMatch(visit('#/art/none'),/二人の旅/);
+ assert.match(visit('#/character/律/art'),/二人の旅/);
+ e.artDialog.showModal=()=>{};
+ win.openArt(art[0]);
+ assert.equal(e.artTags.children.length,2);
+ const check=e.artTags.children[0].children[0];
+ assert.equal(check.checked,true);
+ check.checked=false;check.onchange();
+ let sent;
+ win.fetch=async(url,{body})=>{sent=JSON.parse(body);return {ok:false,json:async()=>({error:'停止'})}};
+ await e.artForm.onsubmit({preventDefault(){}});
+ assert.deepEqual(sent,{id:'a',revision:1,title:'二人の旅',tags:[3]});
+});

@@ -106,3 +106,12 @@ CREATE INDEX IF NOT EXISTS analyses_source ON analyses(source,created);
 CREATE TABLE IF NOT EXISTS consultations(
     id TEXT PRIMARY KEY, title TEXT NOT NULL, revision INTEGER NOT NULL,
     updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, discussion TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS concept_art(
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, jpeg BLOB NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS art_tags(
+    art_id TEXT NOT NULL REFERENCES concept_art(id) ON DELETE CASCADE,
+    entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    PRIMARY KEY(art_id,entity_id));
+CREATE INDEX IF NOT EXISTS tagged_person ON art_tags(entity_id);

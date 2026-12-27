@@ -224,6 +224,9 @@ def edit_character(db, payload, create=False):
 
 
 def action(root, db, route, payload):
+    if route in ("/art/save", "/art/delete"):
+        import artwork
+        return artwork.save(db, route, payload)
     if route.startswith("/consult/"):
         import consultation
         return consultation.handle(root, db, route, payload, ask)

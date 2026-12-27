@@ -88,6 +88,19 @@
 <div class="refGrid"><div id="refNames"></div><section id="refCard"></section></div>
 <small>人物・世界設定は送信時にMCPから取得します。選んだ項目に関わる相手の名前と関係も含みます。会話は再読み込みで消えます。</small>
 </dialog>
+<dialog id="artDialog" aria-labelledby="artHeading">
+<form id="artForm">
+<div class="row"><h2 id="artHeading">コンセプトアート</h2><button type="button" class="secondary" id="artClose">閉じる</button></div>
+<label id="artUpload">画像を選択（JPEG・PNG・WebP、16MB以内）<input id="artFile" type="file" accept="image/jpeg,image/png,image/webp">
+<small>長辺最大1280pxのJPEGで保存します。元の画像は手元に残してください。</small></label>
+<img id="artPreview" alt="コンセプトアートのプレビュー" hidden>
+<label>タイトル<input id="artName" required maxlength="150"></label>
+<label for="artSearch">人物タグ（複数選択可）</label>
+<input type="search" id="artSearch" placeholder="人物名で絞り込み">
+<div id="artTags"></div>
+<output id="artMessage" role="status"></output>
+<div class="bar"><button id="artSave">保存</button><button type="button" class="secondary" id="artDelete">画像を削除</button></div>
+</form></dialog>
 <dialog id="personEditor" aria-labelledby="personHeading">
 <h2 id="personHeading"></h2>
 <p>名前だけでも登録できます。提案は入力欄に反映してから保存してください。</p>
@@ -151,7 +164,7 @@
 <label>保存日時<select id="snapshots"></select></label>
 <div class="bar"><button id="restoreDb" class="secondary">選択したDBを復元</button>
 <button id="resetDb" class="secondary">初期設定に戻す</button></div>
-<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、原稿・プロット・あらすじは残します。</p>
+<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、コンセプトアートとタグを削除します。、原稿・プロット・あらすじは残します。</p>
 <h3>完全リセット</h3>
 <p>以前の資料や原稿を引き継がず、空の作品から始めます。元の作品は自動バックアップから戻せます。</p>
 <label>新しい作品名<input id="freshTitle" maxlength="150" placeholder="作品名を入力"></label>

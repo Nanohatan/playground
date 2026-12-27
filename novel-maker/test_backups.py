@@ -36,6 +36,34 @@ class BackupTest(unittest.TestCase):
     def value(self):
         return self.db.execute('SELECT value FROM facts').fetchone()[0]
 
+    def test_art(self):
+        import artwork
+        def save(**fields):
+            with self.db:
+                return editor.action(self.root,self.db,"/art/save",fields)
+        image="data:image/jpeg;base64,/9j/2Q=="
+        person=self.db.execute("SELECT id FROM entities WHERE name='澪'").fetchone()[0]
+        with self.assertRaises(ValueError):
+            save(image=image,title="旅",tags=[999])
+        key=save(image=image,title="旅",tags=[person,person])["id"]
+        with self.db:
+            editor.edit_character(self.db,dict(token=editor.snapshot(self.db)[0],name="澪",newName="灯",values={}))
+        saved=self.request("manual")["saved"]
+        save(id=key,revision=1,title="旅",tags=[])
+        with self.assertRaises(ValueError):
+            save(id=key,revision=1,title="別案",tags=[])
+        self.request("reset")
+        self.assertFalse(artwork.catalog(self.db))
+        self.request("restore",name=saved)
+        item=artwork.catalog(self.db,True)[0]
+        self.assertEqual(item["src"],image)
+        self.assertEqual(item["tags"],[person])
+        self.assertEqual(self.db.execute("SELECT name FROM entities WHERE id=?",(person,)).fetchone()[0],"灯")
+        with self.db:
+            editor.action(self.root,self.db,"/art/delete",item)
+        self.assertFalse(artwork.catalog(self.db))
+        self.assertFalse(self.db.execute("SELECT * FROM art_tags").fetchone())
+
     def test_restore(self):
         manual = self.request('manual')['saved']
         self.request('reset')
