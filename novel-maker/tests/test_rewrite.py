@@ -30,14 +30,14 @@ class RewriteTest(unittest.TestCase):
                 return Mock(returncode=0)
 
             with patch("rewrite.load_context", return_value={"facts": ["港の設定"]}), patch(
-                "rewrite.subprocess.run", fake_run
+                "backend.ai.codex.subprocess.run", fake_run
             ):
                 draft = rewrite(root, "gpt-6-luna", 1)
             self.assertEqual(draft.read_text(), "# 試作\n本文\n")
             self.assertEqual(old.read_text(), "旧版")
 
             with patch("rewrite.fetch_context", side_effect=RuntimeError), patch(
-                "rewrite.subprocess.run"
+                "backend.ai.codex.subprocess.run"
             ) as run:
                 with self.assertRaisesRegex(SystemExit, "Codex は未実行"):
                     rewrite(root, "gpt-6-luna", 1)

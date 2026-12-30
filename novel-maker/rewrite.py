@@ -1,12 +1,11 @@
 """Run one Codex rewrite in the Dev Container without changing previous drafts."""
 import argparse
-from backend import project, truths, directions
+from backend import project, ai
 from backend import cli_status
 import asyncio
 import json
 import sys
-import subprocess
-import tempfile
+from backend.ai import codex
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -80,28 +79,17 @@ def rewrite(root, model, episode, use_outline=False):
         raise SystemExit("先に新作の設定を登録してください。")
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
     materials.append("【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
-    prompt = truths.guidance(context.get("truths")) + directions.guidance(context.get("directions")) + (
+    prompt = ai.guidance(context.get("truths"), context.get("directions")) + (
         f"第{episode}話を一から書き直す。必要な資料と知識ベースは取得済み。"
         "ツールは呼ばず、以下の資料だけで執筆する。"
         "絶対の真実を守り、次にWikiで確定した編集を優先し、settings.txt と rewrite.md に従う。style.md は表現だけの参考とし、出来事や人物を採用しない。"
         "保存は呼び出し元が行う。最終回答は見出しから始まるMarkdownの小説本文のみ。\n\n"
         + "\n\n".join(materials)
     )
-    with tempfile.TemporaryDirectory() as tmp:
-        result = Path(tmp) / "result.md"
-        process = subprocess.run(
-            ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only",
-             "-c", "mcp_servers.story.enabled=false", "--json",
-             "-m", model, "-o", str(result), "-"],
-            cwd=tmp, input=prompt, text=True, stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-        )
-        if process.returncode or not result.is_file():
-            raise SystemExit(
-                f"Codex が原稿を返しませんでした（終了コード {process.returncode}）。"
-                "codex login status と指定モデルを確認してください。"
-            )
-        draft = result.read_text().strip()
+    try:
+        draft = codex.ask(prompt, model=model, timeout=None)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     return save_draft(directory, episode, draft)
 
 
