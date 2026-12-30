@@ -123,3 +123,17 @@ CREATE TABLE IF NOT EXISTS truths(
     secret INTEGER NOT NULL DEFAULT 1 CHECK(secret IN (0,1)),
     revision INTEGER NOT NULL DEFAULT 1
 );
+
+CREATE TABLE IF NOT EXISTS directions(
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL, goal TEXT NOT NULL, kind TEXT NOT NULL,
+    priority TEXT NOT NULL, status TEXT NOT NULL, timing TEXT NOT NULL,
+    current TEXT NOT NULL, scope TEXT NOT NULL, limits TEXT NOT NULL,
+    audience TEXT NOT NULL, truth TEXT REFERENCES truths(id),
+    revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS direction_people(
+    direction_id TEXT NOT NULL REFERENCES directions(id) ON DELETE CASCADE,
+    entity_id INTEGER NOT NULL REFERENCES entities(id),
+    PRIMARY KEY(direction_id,entity_id)
+);

@@ -6,7 +6,7 @@ import uuid
 from backend import analysis
 from backend import manuscripts
 from backend import project
-from backend import relations, truths
+from backend import relations, truths, directions
 
 
 def materials(root, db, include_text):
@@ -51,6 +51,9 @@ def materials(root, db, include_text):
     canon = truths.canon(db)
     if canon:
         state.append(canon)
+    plans = directions.read(db)
+    if plans:
+        state.append(plans)
     stamp=hashlib.sha256(json.dumps(state,sort_keys=True).encode()).hexdigest()
     return stamp,sources,dict(facts=facts,relationships=edges)
 

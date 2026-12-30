@@ -1,6 +1,6 @@
 import os
 from backend.paths import SCHEMA
-from backend import relations, truths
+from backend import relations, truths, directions
 from backend import project
 import sqlite3
 import sys
@@ -49,7 +49,7 @@ def context(subject: str = "", episode: int | None = None) -> dict[str, Any]:
     """設定資料、直近の本文、要約、最新の事実を取得。episodeは関係の有効期間だけを絞り込む。省略時は全期間。"""
     with connect() as db:
         scenes = db.execute("SELECT * FROM scenes ORDER BY id DESC LIMIT 5").fetchall()
-        return dict(truths=truths.canon(db), projectId=project.identifier(db), source=sources(db), revision=scenes[0]["id"] if scenes else -1,
+        return dict(directions=directions.context(db), truths=truths.canon(db), projectId=project.identifier(db), source=sources(db), revision=scenes[0]["id"] if scenes else -1,
                     last=scenes[0]["body"] if scenes else "",
                     summaries=[s["summary"] for s in reversed(scenes)],
                     relationships=relations.read(db, subject, episode),

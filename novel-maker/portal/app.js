@@ -10,6 +10,7 @@ const grid=(main,side)=>'<div class="grid"><div class="stack">'+main+'</div><asi
 const date=d=>d?new Date(d).toLocaleDateString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit'}):'未登録';
 const unique=items=>[...new Set(items)];
 const paths={
+ directions:'M5 21V3m0 1h13l-3 4 3 4H5',
  truths:'M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6Z M8 12l3 3 5-6',
  art:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0 0 .1',
  consult:'M4 3h16v14H9l-5 4V3ZM8 8h8M8 12h5',
@@ -27,7 +28,7 @@ const paths={
  book:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15'
 };
 const icon=id=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
-const menus={home:'ホーム',people:'登場人物',world:'世界設定',truths:'絶対の真実',art:'コンセプトアート',graph:'相関図',consult:'作品相談',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
+const menus={home:'ホーム',people:'登場人物',world:'世界設定',truths:'絶対の真実',art:'コンセプトアート',graph:'相関図',consult:'作品相談',directions:'展開方針',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
 const tabs={summary:'概要',voice:'話し方',relations:'人物関係',events:'作中の出来事',sources:'出典',history:'変更履歴'};
 const rename={'基本性格':'性格','小ネタ':'補足情報','作中の動向':'作中の出来事','作中の記録':'関連する記述','過去の記録':'変更履歴','未確認':'未登録'};
 const label=k=>Object.hasOwn(rename,k)?rename[k]:k;
@@ -53,6 +54,7 @@ function indexData(){
  const names=[...records.keys()].sort((a,b)=>a.localeCompare(b,'ja'));
  people=names.filter(person);world=names.filter(n=>!person(n));
  searchIndex=[
+  ...(model.directions||[]).map(d=>[d.title,'展開方針',path('directions',d.id),d.goal+' '+d.kind]),
   ...(model.truths||[]).map((t,i)=>['真実 '+(i+1)+'　'+t.statement.slice(0,36),'絶対の真実',path('truths',t.id),t.statement]),
   ...names.map(n=>[n,facts(n)[0].kind,route(n),facts(n).map(r=>label(r.predicate)+' '+r.value).join('　')]),
   ...model.drafts.map(d=>[draftTitle(d),'原稿',path('draft',d.id),d.body]),
@@ -202,7 +204,7 @@ function detail(n,tab){
  if(tab==='history')body=box('変更履歴',historyList(n));
  const incoming=unique(rows.filter(r=>r.target===n).map(r=>r.subject));
  const portrait=isPerson&&Object.hasOwn(model.portraits||{},n)?'<img class="personPortrait box" alt="'+esc(n)+'" src="'+esc(model.portraits[n])+'">':'';
- const side=portrait+box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
+ const side=portrait+(isPerson?relatedDirections(d=>d.people.includes(model.entities.find(e=>e.name===n)?.id)):'')+box('関連情報',listItem(route(n,'sources'),'出典',source.length+'件')+listItem(route(n,'history'),'最終更新',date(updated(n)))+(isPerson&&rel.length?listItem(path('graph',n),'相関図を開く','この項目を中心に表示'):''));
  return '<div class="crumb">'+link(path(section),menus[section])+' / '+esc(own[0].kind)+'</div>'+
  title(n,online?(isPerson?'<button id="editPerson">直接編集</button>':link(path('edit',n),'設定編集','btn')):'')+navTabs+
  grid(body,side+(incoming.length?box('この項目を参照している設定',incoming.map(x=>listItem(route(x),x)).join('')):''));
@@ -290,12 +292,15 @@ function render(){
  }else if(isDetail)html=detail(arg,tab);
  else if(section==='world'||section==='people')html=library(section==='people');
  else if(section==='draft')html=draftPage(arg);
+ else if(section==='directions')html=directionPage(arg);
  else if(section==='truths')html=truthPage(arg);
  else if(section==='art')html=artGallery(arg);
  else if(section==='graph')html=graphPage(arg);
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
+ if($('addDirection'))$('addDirection').onclick=()=>editDirection();
+ if($('editDirection'))$('editDirection').onclick=()=>editDirection(model.directions.find(d=>d.id===arg));
  if(section==='truths'){
   if($('addTruth'))$('addTruth').onclick=()=>editTruth();
   document.querySelectorAll('[data-truth]').forEach(b=>b.onclick=()=>editTruth(model.truths.find(t=>t.id===b.dataset.truth)));
@@ -744,7 +749,7 @@ function truthPage(active){
   '<p class="muted">設定提案・プロット・執筆・相談・原稿分析時にAIに送信し、通常の設定より優先するよう指示します。「読者には伏せる」内容も作者用画面とAIには表示されます。</p></div>'+
   (items.map((t,i)=>'<article id="truth-'+esc(t.id)+'" class="box pad truthItem'+(active===t.id?' selected':'')+'"><div class="row"><strong>真実 '+String(i+1).padStart(2,'0')+'</strong><span class="pill">'+
     (t.secret?'読者には伏せる':'明かしてよい')+'</span>'+(online?'<button class="secondary" data-truth="'+esc(t.id)+'">編集</button>':'')+
-    '</div><p>'+esc(t.statement)+'</p></article>').join('')||empty('まだ登録されていません。物語の前提や、事件の真相を一つずつ登録できます。'))+'</div>';
+    '</div><p>'+esc(t.statement)+'</p>'+relatedDirections(d=>d.truth===t.id)+'</article>').join('')||empty('まだ登録されていません。物語の前提や、事件の真相を一つずつ登録できます。'))+'</div>';
 }
 function editTruth(item){
  const dialog=$('truthDialog'),form=$('truthForm'),text=$('truthText'),secret=$('truthSecret'),error=$('truthError');

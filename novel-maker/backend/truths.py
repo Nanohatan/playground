@@ -33,6 +33,8 @@ def handle(db, route, payload):
         if not current or current["revision"] != payload.get("revision"):
             raise ValueError("別の画面で変更されています。再読み込みしてください。")
         if route == "/truths/delete":
+            if db.execute("SELECT 1 FROM directions WHERE truth=?", (key,)).fetchone():
+                raise ValueError("展開方針で参照中です。先に方針の関連付けを外してください。")
             db.execute("DELETE FROM truths WHERE id=?", (key,))
             return {"ok": True}
     text, secret = payload.get("statement"), payload.get("secret", True)

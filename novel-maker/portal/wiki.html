@@ -81,13 +81,36 @@
 </dialog>
 <dialog id="refDialog">
 <div class="row"><h2>参照資料と人物情報</h2><button class="secondary" id="doneRefs">閉じる</button></div>
-<p>チェックした資料を相談・推敲に使います。引用箇所・質問・「絶対の真実」は常に送ります。</p>
+<p>チェックした資料を相談・推敲に使います。引用箇所・質問・絶対の真実・展開方針の執筆用指定は常に送ります。</p>
 <div id="refBasics"></div>
 <details id="pastPanel"><summary>過去の原稿</summary><div id="pastChoices"></div></details>
 <label>人物・世界設定を検索<input type="search" id="findRef" placeholder="名前、呼び名、設定名"></label>
 <div class="refGrid"><div id="refNames"></div><section id="refCard"></section></div>
 <small>人物・世界設定は送信時にMCPから取得します。選んだ項目に関わる相手の名前と関係も含みます。会話は再読み込みで消えます。</small>
 </dialog>
+<dialog id="directionDialog" aria-labelledby="directionHeading">
+<form id="directionForm">
+<h2 id="directionHeading">展開方針を追加</h2>
+<label>タイトル（必須）<input id="dirTitle" required maxlength="150" placeholder="例　二人の和解"></label>
+<label>到達点（必須）<textarea id="dirGoal" required rows="3" maxlength="2000" placeholder="最終的にどうしたいか"></textarea></label>
+<div class="personGrid">
+<label>種類<select id="dirKind"></select></label>
+<label>実現時期<input id="dirTiming" maxlength="150" placeholder="例　第2章終盤"></label>
+<label>優先度<select id="dirPriority"></select></label>
+<label>状態<select id="dirStatus"></select></label>
+</div>
+<label>現状<textarea id="dirCurrent" rows="2" maxlength="1000"></textarea></label>
+<fieldset><legend>関連人物（複数選択可）</legend><div id="dirPeople"></div></fieldset>
+<label>関連する真実<select id="dirTruth"></select></label>
+<small id="dirWarning"></small>
+<label id="dirAudienceLabel">開示対象<input id="dirAudience" maxlength="150" placeholder="例　読者だけ。主人公には伏せる"></label>
+<h3>本文執筆への指定</h3>
+<p>以下のどちらかを入力すると、関連人物と一緒に本文の生成・推敲に送ります。変更するまで毎回有効です。</p>
+<label>今回進めてよい範囲<textarea id="dirScope" rows="2" maxlength="1000" placeholder="例　互いの腕を認めるところまで"></textarea></label>
+<label>制約<textarea id="dirLimits" rows="2" maxlength="1000" placeholder="例　まだ本心は明かさない"></textarea></label>
+<output id="dirError" role="alert"></output>
+<div class="bar"><button type="submit">保存</button><button type="button" class="secondary" id="dirCancel">キャンセル</button><button type="button" class="secondary" id="dirDelete">削除</button></div>
+</form></dialog>
 <dialog id="truthDialog" aria-labelledby="truthHeading">
 <form id="truthForm">
 <h2 id="truthHeading">真実を追加</h2>
@@ -173,7 +196,7 @@
 <label>保存日時<select id="snapshots"></select></label>
 <div class="bar"><button id="restoreDb" class="secondary">選択したDBを復元</button>
 <button id="resetDb" class="secondary">初期設定に戻す</button></div>
-<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、絶対の真実・コンセプトアートとタグを削除します。原稿・プロット・あらすじは残します。</p>
+<p>復元・リセットの直前に現在のDBを自動保存します。リセットでは人物・世界設定・関係・設定履歴を初期状態に戻し、絶対の真実・展開方針・コンセプトアートとタグを削除します。原稿・プロット・あらすじは残します。</p>
 <h3>完全リセット</h3>
 <p>以前の資料や原稿を引き継がず、空の作品から始めます。元の作品は自動バックアップから戻せます。</p>
 <label>新しい作品名<input id="freshTitle" maxlength="150" placeholder="作品名を入力"></label>
@@ -191,6 +214,7 @@ __EDITOR__
 __WRITER__
 __ANALYSIS__
 __CONSULT__
+__DIRECTIONS__
 __APP__
 </script>
 </body></html>

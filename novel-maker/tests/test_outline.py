@@ -61,6 +61,8 @@ class OutlineTest(unittest.TestCase):
                 self.request("save", **bad)
 
     def test_preview(self):
+        with self.db:
+            editor.action(self.root,self.db,"/directions/save",dict(title="未来の秘密",goal="二人が和解する",scope="視線だけ交わす"))
         before = self.db.total_changes
         source = self.root / "source"
         (source/"style.md").write_text("短文主体")
@@ -72,11 +74,15 @@ class OutlineTest(unittest.TestCase):
             self.assertEqual(self.request("preview",mode="summary",events=[])["choices"],items)
             fetch.assert_called_once_with(self.root,1)
             first = ask.call_args.args[0]
+            self.assertIn("二人が和解する",first)
             self.assertIn("再会",first)
             self.assertNotIn("短文主体",first)
             result = self.request("preview",mode="opening",opening="窓を開ける",style="三人称")
             self.assertEqual(result["text"],"扉が鳴った。")
             second = ask.call_args.args[0]
+            self.assertIn("視線だけ交わす",second)
+            self.assertNotIn("二人が和解する",second)
+            self.assertNotIn("未来の秘密",second)
             for word in ("短文主体","窓を開ける","三人称","師弟","人物設定"):
                 self.assertIn(word,second)
             for word in ("旧稿の本文","原稿の末尾","澪が鍵を返す","駅へ向かう"):

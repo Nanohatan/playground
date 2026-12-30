@@ -30,6 +30,7 @@ const html=fs.readFileSync(base+'portal/wiki.html','utf8')
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))
  .replace('__CONSULT__',fs.readFileSync(base+'portal/consult.js','utf8'))
+ .replace('__DIRECTIONS__',fs.readFileSync(base+'portal/directions.js','utf8'))
  .replace('__APP__',fs.readFileSync(base+'portal/app.js','utf8'));
 const data={entities:[{id:1,name:'澪'},{id:2,name:'港'},{id:3,name:'律'}],relation_types:[{id:1,name:'所属',category:'所属'},{id:2,name:'兄',category:'家族'}],
  relationships:[{source_id:1,target_id:2,type_id:1,subject:'澪',target:'港',predicate:'所属',category:'所属'},
@@ -374,4 +375,23 @@ test('プロットを開く際に403のHTMLをJSONとして読まない',async()
  win.fetch=async()=>({ok:false,status:403,json:async()=>{throw SyntaxError('invalid')}});
  await win.run('/outline/load',{episode:1},()=>assert.fail());
  assert.match(e.status.textContent,/403.*Cloudflare Access/);
+});
+test('展開方針の相互リンクと最小入力での追加',async()=>{
+ const item={id:'abc',title:'秘密の開示',goal:'二人が和解',kind:'情報開示',status:'進行中',priority:'希望',people:[1],truth:'t'};
+ const {visit,win,elements:e}=load(html,{...data,directions:[item],truths:[{id:'t',secret:true,statement:'過去の秘密'}],
+  directionOptions:{kind:['その他','情報開示'],status:['未着手','進行中'],priority:['希望']}});
+ assert.match(visit('#/directions'),/秘密の開示/);
+ assert.match(visit('#/directions/abc'),/二人が和解/);
+ assert.match(visit('#/character/澪/summary'),/秘密の開示/);
+ assert.match(visit('#/truths'),/秘密の開示/);
+ e.directionDialog.showModal=()=>{};
+ win.editDirection();
+ e.dirTitle.value='別の方針';e.dirGoal.value='協力する';
+ let sent;
+ win.fetch=async(url,{body})=>{sent=JSON.parse(body);return {ok:false,json:async()=>({error:'停止'})}};
+ await e.directionForm.onsubmit({preventDefault(){}});
+ assert.equal(sent.status,'未着手');
+ assert.equal(sent.goal,'協力する');
+ assert.deepEqual(sent.people,[]);
+ assert.equal(sent.truth,null);
 });

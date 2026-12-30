@@ -13,7 +13,7 @@ import tempfile
 
 from backend.paths import IMPORT_SQL, SCHEMA
 NAME = re.compile(r"[0-9]{8}-[0-9]{12}-(manual|reset|restore|fresh|plan|undo)\.sqlite")
-SETTINGS = ("truths", "entities", "relation_types", "facts", "evidence", "relationships", "edit_log", "portraits", "concept_art", "art_tags", "analyses", "consultations")
+SETTINGS = ("truths", "entities", "relation_types", "facts", "evidence", "relationships", "edit_log", "portraits", "concept_art", "art_tags", "analyses", "consultations", "directions", "direction_people")
 TABLES = ("work", "project_info", "outlines", "scenes") + SETTINGS
 
 
@@ -73,7 +73,7 @@ def replace(db, source, tables):
                       ON CONFLICT(id) DO UPDATE SET summary=excluded.summary""",
                    source.execute("SELECT summary FROM scenes WHERE id=0").fetchone())
     for table in tables:
-        if table in ("truths","portraits","concept_art","art_tags","analyses","consultations") and not source.execute(
+        if table in ("truths","portraits","concept_art","art_tags","analyses","consultations","directions","direction_people") and not source.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
             continue  # Older backups lack these optional tables.
         rows = source.execute(f"SELECT * FROM {table}")

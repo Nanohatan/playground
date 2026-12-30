@@ -3,7 +3,7 @@ import asyncio
 import hashlib
 import base64
 import binascii
-from backend import project, truths
+from backend import project, truths, directions
 from backend import cli_status
 import json
 import os
@@ -228,11 +228,20 @@ def edit_character(db, payload, create=False):
 
 
 def action(root, db, route, payload):
+    if route in ("/directions/save", "/directions/delete"):
+        return directions.handle(db, route, payload)
     if route in ("/truths/save", "/truths/delete"):
         return truths.handle(db, route, payload)
 
     def story_ask(prompt):
-        return ask(truths.guidance(truths.canon(db)) + prompt)
+        mode = "writing"
+        if route.startswith("/consult/"):
+            mode = "consult"
+        elif (route.startswith("/analysis/") or route == "/outline/suggest"
+              or (route == "/outline/preview" and payload.get("mode") == "summary")):
+            mode = "planning"
+        return ask(truths.guidance(truths.canon(db)) +
+                   directions.guidance(directions.context(db, mode)) + prompt)
 
     if route in ("/art/save", "/art/delete"):
         from backend import artwork

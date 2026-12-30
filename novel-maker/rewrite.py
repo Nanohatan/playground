@@ -1,6 +1,6 @@
 """Run one Codex rewrite in the Dev Container without changing previous drafts."""
 import argparse
-from backend import project, truths
+from backend import project, truths, directions
 from backend import cli_status
 import asyncio
 import json
@@ -80,7 +80,7 @@ def rewrite(root, model, episode, use_outline=False):
         raise SystemExit("先に新作の設定を登録してください。")
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
     materials.append("【取得済みの物語情報】\n" + json.dumps(context, ensure_ascii=False))
-    prompt = truths.guidance(context.get("truths")) + (
+    prompt = truths.guidance(context.get("truths")) + directions.guidance(context.get("directions")) + (
         f"第{episode}話を一から書き直す。必要な資料と知識ベースは取得済み。"
         "ツールは呼ばず、以下の資料だけで執筆する。"
         "絶対の真実を守り、次にWikiで確定した編集を優先し、settings.txt と rewrite.md に従う。style.md は表現だけの参考とし、出来事や人物を採用しない。"
