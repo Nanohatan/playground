@@ -127,7 +127,7 @@ def handle(root, db, route, payload, ask):
 def references(root, db, episode, options):
     """Only pass explicitly requested material to the writing model."""
     import asyncio
-    from rewrite import fetch_context
+    from backend.mcp_client import fetch_context
     from backend.outline import read
 
     if not isinstance(options, dict) or set(options)-{"names","plot","style","previous","synopsis","body","history"}:
@@ -179,3 +179,15 @@ def references(root, db, episode, options):
     if len(json.dumps(result,ensure_ascii=False)) > 100000:
         raise ValueError("参照資料が長すぎます。項目や過去の原稿を減らしてください。")
     return result
+
+
+def save_draft(directory, episode, draft):
+    if not draft.startswith("#") or not draft.partition("\n")[2].strip():
+        raise ValueError(f"原稿を保存できませんでした。{draft[:160]}")
+    folder = directory / "manuscript/rewrite"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S%fZ")
+    path = folder / f"episode-{episode:03}-{stamp}.md"
+    with path.open("x", encoding="utf-8") as out:
+        out.write(draft + "\n")
+    return path

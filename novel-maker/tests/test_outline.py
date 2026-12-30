@@ -45,7 +45,7 @@ class OutlineTest(unittest.TestCase):
             (self.root / "source" / name).write_text("除外する文章")
         context = {"facts": ["設定A"], "last": "除外する文章", "summaries": ["要約A"]}
         for mode, n in [("next", 3), ("sequence", 4)]:
-            with patch("rewrite.fetch_context", return_value=context), patch(
+            with patch("backend.mcp_client.fetch_context", return_value=context), patch(
                 "backend.editor.ask", return_value=json.dumps([self.event] * n)
             ) as ask:
                 self.assertEqual(len(self.request("suggest", mode=mode)["events"]), n)
@@ -69,7 +69,7 @@ class OutlineTest(unittest.TestCase):
         (source/"old.txt").write_text("旧稿の本文")
         context = {"facts":["人物設定"], "relationships":["師弟"], "last":"原稿の末尾"}
         items = [["鍵を返す","駅へ向かう","友人に会う"],["帰宅する"],["鍵を手渡す","別れる"]]
-        with patch("rewrite.fetch_context",return_value=context) as fetch, patch(
+        with patch("backend.mcp_client.fetch_context",return_value=context) as fetch, patch(
                 "backend.editor.ask",side_effect=[json.dumps(items),"扉が鳴った。"]) as ask:
             self.assertEqual(self.request("preview",mode="summary",events=[])["choices"],items)
             fetch.assert_called_once_with(self.root,1)
@@ -97,7 +97,7 @@ class OutlineTest(unittest.TestCase):
 
     def test_write_choice(self):
         items = ['出会う','別れる']
-        with patch('rewrite.fetch_context',return_value={'facts':[]}), patch(
+        with patch('backend.mcp_client.fetch_context',return_value={'facts':[]}), patch(
                 'backend.editor.ask',return_value='# 第1話\n二人は出会った。') as ask:
             draft = self.request('write',items=items,style='三人称')
             prompt = ask.call_args.args[0]

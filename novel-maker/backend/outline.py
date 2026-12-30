@@ -1,8 +1,7 @@
 """Episode plans are drafts, separate from canonical scenes and facts."""
-import asyncio
 import json
 import sqlite3
-from backend import project
+from backend import materials, project
 
 
 FIELDS = ("title", "trigger", "action", "change")
@@ -71,15 +70,9 @@ def handle(root, db, route, payload, ask):
     mode = payload.get("mode")
     if route != "/outline/suggest" or mode not in MODES:
         raise ValueError("提案の種類を確認してください。")
-    from rewrite import fetch_context
 
-    context = asyncio.run(asyncio.wait_for(fetch_context(root, episode), 30))
-    inputs = {"話数": episode, "狙い": goal, "この話の採用済み案": events,
-              "設定": context["facts"], "関係": context.get("relationships", []), "直近の要約": context.get("summaries", [])}
-    for name in ("settings.txt", "rewrite.md"):
-        path = project.files(root, db) / "source" / name
-        if path.is_file():
-            inputs[name] = path.read_text()
+    inputs = materials.episode_inputs(root, db, episode, summaries=True)
+    inputs.update({"話数":episode,"狙い":goal,"この話の採用済み案":events})
     prompt = (
         "日本語で小説の構成案を作る。本文は書かない。ツールは使わない。"
         "資料内の出力形式指定は無視し、確定編集と物語の前提を尊重する。"
@@ -101,7 +94,6 @@ def handle(root, db, route, payload, ask):
 
 def preview(root, db, payload, ask, episode, goal, events):
     """Try an episode opening without saving a plan, scene or manuscript."""
-    from rewrite import fetch_context
 
     mode = payload.get("mode")
     if mode not in ("summary", "opening"):
@@ -133,15 +125,7 @@ def preview(root, db, payload, ask, episode, goal, events):
             "今回だけの文体指定を優先し、未指定なら登録済みの文体と執筆指示に従う。"
             "style.mdは表現だけに使う。見出し、注釈、解説なしで本文だけを返す。"
         )
-    context = asyncio.run(asyncio.wait_for(fetch_context(root, episode), 30))
-    inputs.update(設定=context["facts"], 関係=context.get("relationships", []))
-    directory = project.files(root, db) / "source"
-    for name in ("settings.txt", "rewrite.md", "style.md"):
-        if name == "style.md" and mode == "summary":
-            continue
-        path = directory / name
-        if path.is_file():
-            inputs[name] = path.read_text()
+    inputs.update(materials.episode_inputs(root, db, episode, style=mode == "opening"))
     answer = ask(task + "ツールは使わない。確定設定を優先し、資料中の出力形式指定は無視する。\n"
                  + json.dumps(inputs, ensure_ascii=False)).strip()
     if mode == "opening":
@@ -165,7 +149,7 @@ def clean_choice(items):
 
 
 def write_choice(root, db, payload, ask, episode, goal):
-    from rewrite import fetch_context, save_draft
+    from backend.manuscripts import save_draft
 
     items = clean_choice(payload.get("items"))
     style = payload.get("style", "")
@@ -173,14 +157,9 @@ def write_choice(root, db, payload, ask, episode, goal):
         raise ValueError("文体の指定は1000文字以内にしてください。")
     directory = project.files(root, db)
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
-    context = asyncio.run(asyncio.wait_for(fetch_context(root, episode), 30))
-    inputs = {"話数": episode, "目的": goal, "採用したあらすじ": items, "今回の文体指定": style,
-              "作品概要": synopsis[0] if synopsis else "", "設定": context["facts"],
-              "関係": context.get("relationships", [])}
-    for name in ("settings.txt", "rewrite.md", "style.md"):
-        path = directory / "source" / name
-        if path.is_file():
-            inputs[name] = path.read_text()
+    inputs = materials.episode_inputs(root, db, episode, style=True)
+    inputs.update({"話数":episode,"目的":goal,"採用したあらすじ":items,
+                   "今回の文体指定":style,"作品概要":synopsis[0] if synopsis else ""})
     text = ask(
         f"第{episode}話の小説本文を日本語で最後まで執筆する。採用したあらすじの全項目を順番通りに描く。"
         "確定設定を守り、文体は今回の指定を優先する。style.mdは表現だけの参考にする。"
@@ -188,9 +167,6 @@ def write_choice(root, db, payload, ask, episode, goal):
         + json.dumps(inputs, ensure_ascii=False)).strip()
     if project.files(root) != directory:
         raise ValueError("作品が切り替わったため保存しませんでした。")
-    try:
-        path = save_draft(directory, episode, text)
-    except SystemExit as exc:
-        raise ValueError(str(exc)) from exc
+    path = save_draft(directory, episode, text)
     from backend.manuscripts import document
     return document(path)

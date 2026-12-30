@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from rewrite import parse_context, rewrite
+from backend.mcp_client import parse_context
+from rewrite import rewrite
 
 
 class RewriteTest(unittest.TestCase):
@@ -36,7 +37,7 @@ class RewriteTest(unittest.TestCase):
             self.assertEqual(draft.read_text(), "# 試作\n本文\n")
             self.assertEqual(old.read_text(), "旧版")
 
-            with patch("rewrite.fetch_context", side_effect=RuntimeError), patch(
+            with patch("backend.mcp_client.fetch_context", side_effect=RuntimeError), patch(
                 "backend.ai.codex.subprocess.run"
             ) as run:
                 with self.assertRaisesRegex(SystemExit, "Codex は未実行"):

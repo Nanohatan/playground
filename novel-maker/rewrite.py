@@ -4,52 +4,15 @@ from backend import project, ai
 from backend import cli_status
 import asyncio
 import json
-import sys
 from backend.ai import codex
-from datetime import datetime, timezone
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent
-
-
-def parse_context(result):
-    """Accept structured MCP responses and the equivalent JSON text response."""
-    if result.isError:
-        raise RuntimeError("story サーバーが context の実行に失敗しました")
-    data = getattr(result, "structuredContent", None)
-    if data is None:
-        texts = [part.text for part in result.content if part.type == "text"]
-        if len(texts) != 1:
-            raise RuntimeError("context の JSON 本文を特定できません")
-        try:
-            data = json.loads(texts[0])
-        except json.JSONDecodeError as exc:
-            raise RuntimeError("context の本文が JSON ではありません") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("facts"), list):
-        raise RuntimeError("context に facts の配列がありません")
-    return data
-
-
-async def fetch_context(root, episode=None):
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
-
-    params = StdioServerParameters(
-        command=sys.executable,
-        args=[str(ROOT / "server.py"), "--read-only"],
-        env={"STORY_ROOT": str(root.resolve())},
-    )
-    async with stdio_client(params) as streams, ClientSession(*streams) as session:
-        await session.initialize()
-        result = await session.call_tool("context", {} if episode is None else {"episode": episode})
-    data = parse_context(result)
-    # The original settings and brief are already included separately.
-    return {key: value for key, value in data.items() if key != "source"}
+from backend.paths import ROOT
+from backend import mcp_client, materials as sources
+from backend.manuscripts import save_draft
 
 
 def load_context(root, episode=None):
     try:
-        return asyncio.run(asyncio.wait_for(fetch_context(root, episode), timeout=30))
+        return asyncio.run(asyncio.wait_for(mcp_client.fetch_context(root, episode), timeout=30))
     except Exception as exc:
         detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
         raise SystemExit(
@@ -60,21 +23,17 @@ def load_context(root, episode=None):
 
 def rewrite(root, model, episode, use_outline=False):
     directory = project.files(root)
-    source = directory / "source"
-    files = [source / "settings.txt", source / "rewrite.md"]
-    if (source / "style.md").is_file():
-        files.append(source / "style.md")
-    materials = []
-    for path in files:
-        if directory != root and not path.is_file():
-            continue
-        if not path.is_file() or not path.stat().st_size:
-            raise SystemExit(f"資料がありません {path}")
-        materials.append(f"【{path.name}】\n{path.read_text(encoding='utf-8')}")
+    try:
+        files = sources.read(directory, style=True, required=directory == root)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    materials = [f"【{name}】\n{text}" for name, text in files.items()]
     if use_outline:
         from backend.outline import for_writing
         materials.append(for_writing(root, episode))
     context = load_context(root, episode)
+    if context.get("projectId","") != (directory.name if directory != root else ""):
+        raise SystemExit("作品が切り替わったため執筆を中止しました。")
     if directory != root and not materials and not context["facts"] and not context.get("truths"):
         raise SystemExit("先に新作の設定を登録してください。")
     print(f"story/context 取得済み（事実 {len(context['facts'])} 件）。{model} で執筆中…", flush=True)
@@ -88,21 +47,11 @@ def rewrite(root, model, episode, use_outline=False):
     )
     try:
         draft = codex.ask(prompt, model=model, timeout=None)
+        if project.files(root) != directory:
+            raise ValueError("作品が切り替わったため保存しませんでした。")
+        return save_draft(directory, episode, draft)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
-    return save_draft(directory, episode, draft)
-
-
-def save_draft(directory, episode, draft):
-    if not draft.startswith("#") or not draft.partition("\n")[2].strip():
-        raise SystemExit(f"原稿を保存できませんでした。{draft[:160]}")
-    folder = directory / "manuscript/rewrite"
-    folder.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S%fZ")
-    path = folder / f"episode-{episode:03}-{stamp}.md"
-    with path.open("x", encoding="utf-8") as out:
-        out.write(draft + "\n")
-    return path
 
 
 if __name__ == "__main__":

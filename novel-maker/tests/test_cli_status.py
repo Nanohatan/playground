@@ -7,13 +7,13 @@ class CliStatusTest(unittest.TestCase):
     def test_local_check(self):
         with patch("backend.cli_status.subprocess.run", side_effect=[
                 Mock(stdout="codex-cli 1.2.3"),Mock(returncode=0,stdout="secret")]), patch(
-                "rewrite.fetch_context",return_value={"facts":["private"]}):
+                "backend.mcp_client.fetch_context",return_value={"facts":["private"]}):
             self.assertEqual(cli_status.check(None),dict(version="1.2.3",auth="ログイン済み",
                             mcp="接続成功",model=cli_status.MODEL))
 
     def test_offline(self):
         with patch("backend.cli_status.subprocess.run",side_effect=FileNotFoundError), patch(
-                "rewrite.fetch_context",side_effect=RuntimeError):
+                "backend.mcp_client.fetch_context",side_effect=RuntimeError):
             info=cli_status.check(None)
             self.assertEqual(info["version"],"未検出")
             self.assertEqual(info["mcp"],"接続失敗")

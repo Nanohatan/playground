@@ -4,7 +4,7 @@ import hashlib
 import json
 import sqlite3
 
-from backend import directions, knowledge, project, relations, truths
+from backend import directions, knowledge, materials, project, relations, truths
 from backend.paths import SCHEMA
 
 
@@ -26,9 +26,8 @@ def connect(root, *, writable=False):
 
 
 def context(root, db, subject="", episode=None):
-    folder = project.files(root, db) / "source"
-    files = [folder / name for name in ("settings.txt", "rewrite.md", "style.md")]
-    sources = "\n\n".join(f"【{p.name}】\n{p.read_text()}" for p in files if p.is_file())
+    files = materials.read(project.files(root, db), style=True)
+    sources = "\n\n".join(f"【{name}】\n{text}" for name,text in files.items())
     scenes = db.execute("SELECT * FROM scenes ORDER BY id DESC LIMIT 5").fetchall()
     return dict(directions=directions.context(db), truths=truths.canon(db),
                 projectId=project.identifier(db), source=sources,

@@ -6,25 +6,10 @@ import json
 import os
 from backend.ai import Engines
 from backend.ai.codex import ask
-import sys
 import tempfile
-from pathlib import Path
 
-from backend.paths import ROOT
+from backend.mcp_client import save
 from backend.knowledge import snapshot, validate, commit, decode_portrait, edit_character
-
-
-async def save(root, token, changes):
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
-
-    params = StdioServerParameters(command=sys.executable,
-        args=[str(ROOT / "server.py"), "--editor"], env={"STORY_ROOT": str(root)})
-    async with stdio_client(params) as streams, ClientSession(*streams) as client:
-        await client.initialize()
-        result = await client.call_tool("apply_edits", {"snapshot": token, "changes": changes})
-    if result.isError:
-        raise ValueError("保存できません。設定の更新や名前の重複を確認し、再提案してください。")
 
 
 PROFILE_FIELDS = ("概要", "基本性格", "外見", "呼び名", "所属", "身分", "役職", "価値観",

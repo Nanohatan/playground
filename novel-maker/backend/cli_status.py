@@ -7,7 +7,7 @@ MODEL = "gpt-6-luna"
 
 
 def check(root):
-    from rewrite import fetch_context
+    from backend.mcp_client import fetch_context
 
     info = dict(model=MODEL, version="未検出", auth="未確認", mcp="未確認")
     try:

@@ -63,7 +63,9 @@ flowchart TB
     review -->|登録済み本文を書き出し| scenes["manuscript/scene-*.md"]
 ```
 
-Web からの人物編集は Python が SQLite に直接保存します。世界設定の保存には編集用の `server.py --editor` を使います。プロット生成では、Python が読み取り専用の MCP 経由で取得した設定に、展開方針や話ごとの指示を加えて Codex に渡します。
+Web のアシストと執筆は `backend.ai.Engines` で振り分けます。プロットや相談にはアシスト、冒頭の試作・本文・選択範囲の推敲には執筆を使います。既定はどちらも Codex です。資料の読み込みは `backend/materials.py`、MCP 呼び出しは `backend/mcp_client.py`、別稿の保存は `backend/manuscripts.py` が担当します。
+
+Web からの人物編集と MCP からの設定編集は `backend/knowledge.py` の検証・履歴記録を共有します。世界設定の保存には編集用の `server.py --editor` を使います。プロット生成では、Python が読み取り専用の MCP 経由で取得した設定に、展開方針や話ごとの指示を加えて Codex に渡します。
 
 | データ | 保存先と役割 |
 | --- | --- |

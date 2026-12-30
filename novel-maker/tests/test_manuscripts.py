@@ -74,7 +74,7 @@ class ManuscriptTest(unittest.TestCase):
                             dict(subject='律',predicate='性格',value='秘密の設定')],
                      relationships=[dict(subject='澪',predicate='兄',target='律',description='兄妹')],
                      last='過去の本文',summaries=['別の要約'])
-        with patch('rewrite.fetch_context',return_value=context) as fetch, patch('backend.editor.ask',return_value='回答') as ask:
+        with patch('backend.mcp_client.fetch_context',return_value=context) as fetch, patch('backend.editor.ask',return_value='回答') as ask:
             self.request('chat',id=other['id'],body='未選択本文',history=[['相談','未選択履歴']],
                          question='確認',references=refs)
             fetch.assert_called_once_with(self.root,2)

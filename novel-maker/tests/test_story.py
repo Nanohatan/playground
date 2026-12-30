@@ -7,7 +7,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from rewrite import fetch_context, parse_context
+from backend.mcp_client import fetch_context
 
 
 class StoryTest(unittest.IsolatedAsyncioTestCase):
