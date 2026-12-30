@@ -5,7 +5,7 @@ import sqlite3
 
 from backend import backups
 from backend import consultation
-from backend import editor
+from backend import knowledge
 from backend import outline
 from backend import plan_files
 from backend import project
@@ -170,7 +170,7 @@ def apply(root,db,plan,sources,data,selection):
         if len(keys)!=len(changes):
             raise ValueError("同じ属性への変更が重複しています。")
         for start in range(0,len(changes),30):
-            editor.commit(db,editor.snapshot(db)[0],changes[start:start+30])
+            knowledge.commit(db,knowledge.snapshot(db)[0],changes[start:start+30])
     if db.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("参照先との整合性を確認できません。")
     plan_files.attach(root/"data/backups"/saved,files)

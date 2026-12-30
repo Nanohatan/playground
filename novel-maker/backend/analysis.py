@@ -4,7 +4,7 @@ import json
 import uuid
 from pathlib import Path
 
-from backend import editor
+from backend import knowledge
 from backend import manuscripts
 from backend import outline
 from backend import project
@@ -23,7 +23,7 @@ def source_document(root, db, name):
 
 def context(db, doc):
     ep = doc["episode"]
-    token, rows = editor.snapshot(db)
+    token, rows = knowledge.snapshot(db)
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     data = dict(episode=ep, synopsis=synopsis[0] if synopsis else "", plan=outline.read(db, ep),
                 facts=[{k:r[k] for k in ("subject","kind","predicate","value","target")}
@@ -79,7 +79,7 @@ def analyze(db, doc, rows, data, ask):
             continue
         change["target"] = old["target"] if old else None
         try:
-            editor.validate(rows,[x["change"] for x in proposals]+[change])
+            knowledge.validate(rows,[x["change"] for x in proposals]+[change])
         except ValueError:
             skipped += 1
             continue
@@ -97,7 +97,7 @@ def decide(db, token, result, indices, decision, doc):
         raise ValueError("未処理の候補を選択してください。")
     selected = [changes[i] for i in indices]
     if decision=="apply":
-        editor.commit(db,token,[x["change"] for x in selected])
+        knowledge.commit(db,token,[x["change"] for x in selected])
         for x in selected:
             c=x["change"]
             db.execute("""UPDATE evidence SET episode=?,lines=?,excerpt=?

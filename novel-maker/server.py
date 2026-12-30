@@ -98,7 +98,7 @@ def submit(revision: int, summary: str, facts: list[Fact], body: str = "") -> in
 
 def apply_edits(snapshot: str, changes: list[Fact]) -> dict[str, int]:
     """確認済みの設定変更をまとめて反映する。"""
-    from backend.editor import commit
+    from backend.knowledge import commit
     with connect() as db:
         return {"count": commit(db, snapshot, [f.model_dump() for f in changes])}
 
