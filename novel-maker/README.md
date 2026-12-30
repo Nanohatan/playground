@@ -89,6 +89,7 @@ python -m unittest -v
 | 場所 | 内容 |
 | --- | --- |
 | ルート | 起動用の wiki.py、server.py、generate.py、rewrite.py |
+| colab/ | Colab の GPU で Gemma を試す独立スクリプト |
 | backend/ | 設定・原稿・作品管理、AI連携などの内部処理 |
 | portal/ | 画面のHTML、CSS、JavaScript |
 | sql/ | SQLiteのスキーマと初期データ取り込み処理 |
@@ -339,3 +340,31 @@ MCP の context は通常の facts とは別に truths を返します。人物�
 - 「今回進めてよい範囲」に「今回は相手の腕を認めるまで」、制約に「まだ仲直りしない」と書くと、変更するまで毎回その条件を使います。「絶対の真実」の非開示指定は方針より優先されます。読者に明かすときは真実側の設定も切り替えてください。
 
 展開方針は作品別に保存され、DBバックアップと静的HTMLにも含まれます。設定リセット時には消去されます。AIは方針を自動更新しません。
+
+## Colab の T4 で Gemma を試す
+
+VS Code で **Dev Containers: Rebuild Container** を実行します。Dev Container の専用仮想環境 `/opt/colab` に [Google Colab CLI](https://pypi.org/project/google-colab-cli/) が入ります。仮想環境の切り替えは不要です。以下はコンテナの novel-maker 直下で実行します。
+
+```bash
+colab --help
+colab run --gpu T4 colab/generate.py
+```
+
+初回は端末の案内に従って Google アカウントで認証します。T4 の割り当てには空きと利用枠が必要です。スクリプトが GPU 名を表示し、Colab 側に必要なライブラリをインストールして [Gemma 4 E2B IT](https://huggingface.co/google/gemma-4-E2B-it) を4ビットで読み込みます。生成した日本語の短い小説を端末に出力し、通常の終了時にランタイムを解放します。
+
+お題は末尾の引数で変更できます。スクリプトと指定したお題は Colab に送られます。原稿や作品DBは自動では読み込みません。ポータルのAI設定と、Claude Code 用のルートの generate.py は変わりません。
+
+```bash
+colab run --gpu T4 colab/generate.py '冬の駅で十年ぶりに再会する二人を、会話を使わずに描いてください。'
+```
+
+### 同じランタイムで繰り返し試す場合
+
+```bash
+colab new -s novel-gemma --gpu T4
+echo '!nvidia-smi' | colab exec -s novel-gemma
+colab exec -s novel-gemma -f colab/generate.py
+colab stop -s novel-gemma
+```
+
+手動の場合は途中で失敗しても最後の stop を実行してください。中断後は `colab sessions` で残ったランタイムを確認できます。コンテナにキーリングがない場合は再認証を求められることがあります。
