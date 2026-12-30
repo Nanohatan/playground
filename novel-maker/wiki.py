@@ -8,7 +8,9 @@ from urllib.parse import urlsplit
 
 from backend import artwork, truths, directions
 from backend import editor
-from backend import cli_status
+from backend import cli_status, ai
+from backend.ai import codex
+from backend.writing_jobs import WritingJobs
 import threading
 from contextlib import nullcontext
 from backend import project
@@ -20,6 +22,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from backend.paths import ROOT as root, IMPORT_SQL, PORTAL, SCHEMA
 data = root / "data"
 write_lock = threading.Lock()
+jobs = WritingJobs()
+gemma = None
+
+
+def write_remote(route, body, project_id, engines):
+    with sqlite3.connect(data / "story.sqlite") as db:
+        db.row_factory = sqlite3.Row
+        if (project.identifier(db) or "original") != project_id:
+            raise ValueError("作品が切り替わりました。")
+        return editor.action(root, db, route, body, engines=engines)
+
 
 
 def manuscripts(db, directory):
@@ -55,7 +68,7 @@ def render(db, directory=None, embed=False):
     notes = directory / "source/style.md" if directory else None
     portraits = {r["name"]:"data:image/jpeg;base64,"+base64.b64encode(r["jpeg"]).decode("ascii")
                  for r in db.execute("SELECT name,jpeg FROM portraits JOIN entities ON entities.id=entity_id")}
-    payload = dict(directions=directions.read(db), directionOptions=directions.OPTIONS, truths=truths.read(db), art=artwork.catalog(db, embed), portraits=portraits, editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
+    payload = dict(writer="gemma" if gemma else "codex", writerModel="Gemma 4 E2B IT · Colab" if gemma else cli_status.MODEL, directions=directions.read(db), directionOptions=directions.OPTIONS, truths=truths.read(db), art=artwork.catalog(db, embed), portraits=portraits, editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
                    logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
@@ -122,11 +135,31 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("リクエストのサイズが不正です。")
             body = json.loads(self.rfile.read(size))
             lock = nullcontext() if (self.path.startswith(("/cli/","/consult/")) and self.path!="/consult/apply") or self.path in ("/draft/chat","/character/describe","/character/suggest","/analysis/run") else write_lock
+            if not isinstance(body, dict):
+                raise ValueError("入力形式が不正です。")
+            writing = ai.is_writing(self.path, body.get("mode"))
+            remote = gemma is not None and writing
+            if writing and self.headers.get("X-Writer", "codex") != ("gemma" if remote else "codex"):
+                raise ValueError("執筆モデルが変わりました。ページを再読み込みしてください。")
+            if remote:
+                lock = write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
                 if self.headers.get("X-Project","original") != (project.identifier(db) or "original"):
                     raise ValueError("作品が切り替わりました。ページを再読み込みしてください。")
-                result = editor.action(root, db, self.path, body)
+                project_id = project.identifier(db) or "original"
+                route = self.path
+                if route == "/writer/result":
+                    result = jobs.poll(project_id, body.get("job"))
+                elif remote:
+                    engines = ai.Engines(assistant=codex.ask, writer=gemma)
+                    result = jobs.start(project_id, lambda: write_remote(route, body, project_id, engines))
+                else:
+                    if jobs.busy() and (route.startswith(("/projects/","/backup/")) or route == "/consult/apply"):
+                        raise ValueError("執筆完了後に作品の切り替えや復元を行ってください。")
+                    result = editor.action(root, db, route, body)
+                    if route == "/cli/status" and gemma:
+                        result.update(writerSession=gemma.session, writerStatus=gemma.status)
             code = 200
         except json.JSONDecodeError:
             code, result = 400, {"error": "JSON形式を読み取れません。依頼を具体的にして再試行してください。"}
@@ -142,7 +175,14 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--serve", action="store_true")
+    parser.add_argument("--writer", choices=("codex","gemma"), default="codex")
+    parser.add_argument("--colab-session", default="novel-gemma")
+    parser.add_argument("--colab-auth", choices=("oauth2","adc"), default="oauth2")
     args = parser.parse_args()
+    if args.writer == "gemma":
+        from backend.ai.gemma import Gemma
+        gemma = Gemma(args.colab_session, args.colab_auth)
+        print(f"執筆は Colab ({gemma.session}) に送信します。相談は Codex です。")
     data.mkdir(exist_ok=True)
     with sqlite3.connect(data / "story.sqlite") as db:
         db.executescript(SCHEMA.read_text())

@@ -21,6 +21,7 @@
 </header>
 <nav id="navigation" aria-label="作品メニュー"></nav>
 <main>
+<p class="box pad" id="writerNotice" hidden>執筆は Gemma 4 E2B IT（Colab）です。試し書き・本稿生成・推敲では本文や設定などの執筆資料を Colab に送ります。相談は Codex が担当します。</p>
 <div id="view"></div>
 <section id="consultation" hidden>
 <div class="section-title"><h1>作品相談</h1><div class="row"><select id="threadList" aria-label="相談履歴"></select><button id="newThread" class="secondary">＋ 新しい相談</button></div></div>
@@ -178,10 +179,10 @@
 <output id="projectStatus" role="status"></output>
 </dialog>
 <dialog id="cliDialog">
-<h2>Codex CLI の接続状況</h2>
+<h2>AI の接続状況</h2>
 <dl id="cliInfo"></dl>
 <p>ログイン状態はコンテナ内で確認します。通信テストは作品データを送らず、短い確認文でモデルを1回呼び出します。利用枠を消費します。</p>
-<div class="bar"><button id="cliRefresh" class="secondary">再確認</button><button id="cliTest">通信テスト</button><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
+<div class="bar"><button id="cliRefresh" class="secondary">再確認</button><button id="cliTest">Codex 通信テスト</button><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
 <output id="cliStatus" role="status"></output>
 </dialog>
 <dialog id="settings">

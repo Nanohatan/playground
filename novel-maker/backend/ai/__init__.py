@@ -15,9 +15,7 @@ class Engines:
     writer: Callable[[str], str]
 
     def story(self, db, route, mode, prompt):
-        writing = (route == "/outline/write"
-                   or (route == "/outline/preview" and mode == "opening")
-                   or (route == "/draft/chat" and mode == "revise"))
+        writing = is_writing(route, mode)
         if route.startswith("/consult/"):
             scope = "consult"
         elif route == "/draft/chat" or writing:
@@ -28,6 +26,12 @@ class Engines:
             raise ValueError("AIの用途が未登録です。")
         generate = self.writer if writing else self.assistant
         return generate(guidance(truths.canon(db), directions.context(db, scope)) + prompt)
+
+
+def is_writing(route, mode):
+    return (route == "/outline/write"
+            or (route == "/outline/preview" and mode == "opening")
+            or (route == "/draft/chat" and mode == "revise"))
 
 
 def guidance(canon, plans):

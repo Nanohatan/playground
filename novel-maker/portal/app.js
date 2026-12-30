@@ -299,6 +299,7 @@ function render(){
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
+ $('writerNotice').hidden=!online||!['draft','plot'].includes(section)||!model.writerModel||model.writerModel===model.cliModel;
  if($('addDirection'))$('addDirection').onclick=()=>editDirection();
  if($('editDirection'))$('editDirection').onclick=()=>editDirection(model.directions.find(d=>d.id===arg));
  if(section==='truths'){
@@ -379,7 +380,17 @@ function snapshotLabel(file){
 }
 const backupRequest=(action,body)=>portalRequest('/backup/'+action,body);
 async function portalRequest(url,body={}){
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
+ const projectId=model.projectId||'original';
+ let result=await sendRequest(url,body);
+ while(result.writingJob){
+  await new Promise(resolve=>setTimeout(resolve,1800));
+  if((model.projectId||'original')!==projectId)throw Error('作品が切り替わりました。');
+  result=await sendRequest('/writer/result',{job:result.writingJob});
+ }
+ return result;
+}
+async function sendRequest(url,body){
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Writer':model.writer||'codex','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
  if(response.status===403)throw Error('アクセスが拒否されました（403）。Cloudflare Accessのログイン状態と、private/tunnel-origin.txt のURLを確認してください。');
  if(response.status===401)throw Error('認証が必要です。ページを開き直してログインしてください。');
  if(response.status===502)throw Error('Dev Containerと8765番ポートの転送を確認してください。');
@@ -449,7 +460,7 @@ if(online){
  };
  $('createProject').onclick=()=>changeProject('create',{title:$('newTitle').value.trim()});
  $('cliButton').hidden=false;
- $('cliButton').textContent='CLI · '+model.cliModel;
+ $('cliButton').textContent=model.writerModel&&model.writerModel!==model.cliModel?'執筆 · Gemma':'CLI · '+model.cliModel;
  $('cliButton').onclick=()=>{$('cliDialog').showModal();checkCli(false)};
  $('cliRefresh').onclick=()=>checkCli(false);
  $('cliTest').onclick=()=>checkCli(true);
@@ -480,7 +491,8 @@ async function checkCli(test){
   }else{
    const data=await portalRequest('/cli/status');
    info.replaceChildren();
-   for(const [key,value] of [['指定モデル',data.model],['CLI バージョン',data.version],['認証',data.auth],['物語DB（MCP）',data.mcp],['モデル応答','未確認']]){
+   for(const [key,value] of [['アシスト',data.model],['執筆',model.writerModel||data.model],
+    ...(data.writerSession?[['Colab セッション',data.writerSession],['執筆状況',data.writerStatus]]:[]),['CLI バージョン',data.version],['認証',data.auth],['物語DB（MCP）',data.mcp],['モデル応答','未確認']]){
     show(info,'dt',key);
     const field=show(info,'dd',value);
     if(key==='モデル応答')field.id='modelReply';
