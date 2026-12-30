@@ -44,7 +44,7 @@ flowchart TB
 
 ### AI が作品を参照して執筆する経路
 
-Codex による改稿では Python が資料の取得と原稿の保存を担当します。Claude Code による連続生成では、Claude Code が `story` MCP サーバーの `context` と `submit` を呼び出します。
+Codex による改稿では Python が資料の取得と原稿の保存を担当します。Claude Code による連続生成では、Claude Code が `story` MCP サーバーの `context` と `propose_scene` を呼び出し、作者が端末で承認すると Python が保存します。
 
 ```mermaid
 flowchart TB
@@ -55,10 +55,12 @@ flowchart TB
     codex -->|生成した本文| rewrite
     rewrite -->|別稿を保存| drafts["manuscript/rewrite/episode-*.md"]
     generate["generate.py · シーンの連続生成"] -->|シーンごとに起動| claude["Claude Code"]
-    claude -->|context・submit| story["server.py · story MCP"]
+    claude -->|context・propose_scene| story["server.py · story MCP"]
     story -->|執筆資料の取得| source
-    story -->|本文・要約・事実の参照と登録| db
-    story -->|登録済み本文を書き出し| scenes["manuscript/scene-*.md"]
+    story -->|作品の参照| db
+    story -->|一時ファイルに提案| review["generate.py · 作者の確認"]
+    review -->|承認後に登録| db
+    review -->|登録済み本文を書き出し| scenes["manuscript/scene-*.md"]
 ```
 
 Web からの人物編集は Python が SQLite に直接保存します。世界設定の保存には編集用の `server.py --editor` を使います。プロット生成では、Python が読み取り専用の MCP 経由で取得した設定に、展開方針や話ごとの指示を加えて Codex に渡します。
@@ -125,7 +127,7 @@ claude auth login
 python generate.py
 ```
 
-初回は設定登録と執筆を別々に実行し、成功時に `scene-001.md 保存完了` と表示します。続けて `python generate.py 3` でさらに3場面を書きます。一度に指定できるのは1〜10場面です。
+初期設定と各シーンの提案を端末で読み、登録する場合は毎回 `yes` と入力します。それ以外の入力では未承認の提案を破棄し、後続の生成も停止します。対話端末で実行してください。初回は設定登録と執筆を別々に実行し、成功時に `scene-001.md 保存完了` と表示します。続けて `python generate.py 3` でさらに3場面を書きます。一度に指定できるのは1〜10場面です。
 
 ## 記録と復旧
 
@@ -141,7 +143,17 @@ Dev Container で初回に `python wiki.py` を実行すると既存DBにもテ�
 - 相関図で中心を選び「関係を追加」から保存します。相手の名前を開くと、自分から相手に向かう関係の期間と説明を修正できます。同じ向き・種類・相手の期間は重複できません。開始話と終了話を含み、空欄の側は無制限です。
 - MCP の `context(subject="澪", episode=3)` は第3話で有効な関係を `relationships` に返します。話数の省略時は全期間を返します。話数指定は関係に適用され、一般属性や原稿・要約は過去時点に戻りません。編集用MCP（`--editor`）では `relation_catalog` でIDを調べ、`save_relation` で保存します。
 
-`submit` は本文・要約・事実を一括登録します。設定は第0場面です。同じ主語と属性の旧値は履歴に残ります。矛盾の意味判断はモデルが担当します。
+MCP は起動時のモードで公開するツールを限定します。
+
+| モード | 公開ツール | 作品DB |
+| --- | --- | --- |
+| 既定・`--read-only` | `context` | 読み取り専用 |
+| `--propose` | `context`、`propose_scene` | 読み取り専用。指定した一時ファイルに1件だけ提案 |
+| `--editor` | `context`、`apply_edits`、`relation_catalog`、`save_relation` | 信頼する編集クライアント用 |
+
+通常のAIに編集モードを渡しません。モードはツールの制限であり、同じOSユーザーが任意のプログラムを実行できる場合のファイル権限までは分離しません。
+
+`submit` は廃止しました。作者の承認後に作品と設定の変更を再確認し、本文・要約・事実を一括登録します。設定は第0場面です。同じ主語と属性の旧値は履歴に残ります。矛盾の意味判断はモデルが担当します。
 
 正本は `data/story.sqlite` です。`manuscript/` の Markdown は閲覧用です。欠けた原稿は次回起動時に再出力します。内容が異なる場合は停止するので、編集版を別の場所に移してから再開してください。途中で停止しても登録済みの場面は残ります。作品を切り替える際は資料、DB、原稿をまとめて別に保管し、空の状態から始めてください。これらの自作データは Git の管理外です。
 

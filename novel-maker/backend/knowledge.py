@@ -22,9 +22,9 @@ def snapshot(db):
     return token, rows
 
 
-def validate(rows, changes):
-    if not isinstance(changes, list) or not 1 <= len(changes) <= 30:
-        raise ValueError("変更は1〜30件で指定してください。条件を具体的にしてください。")
+def validate(rows, changes, *, limit=30):
+    if not isinstance(changes, list) or not 1 <= len(changes) <= limit:
+        raise ValueError(f"変更は1〜{limit}件で指定してください。条件を具体的にしてください。")
     kinds = {r["subject"]: r["kind"] for r in rows}
     seen = set()
     for item in changes:
@@ -53,12 +53,16 @@ def commit(db, expected, changes):
     token, rows = snapshot(db)
     if token != expected:
         raise ValueError("別の変更がありました。再度提案を作成してください。")
-    index = {(r["subject"], r["predicate"]): r for r in rows}
     scene = db.execute("SELECT max(id) FROM scenes").fetchone()[0]
     if scene is None:
         db.execute("INSERT INTO scenes VALUES(0,'','設定登録')")
         scene = 0
-    for item in validate(rows, changes):
+    return record_facts(db, scene, rows, validate(rows, changes), "確定編集")
+
+
+def record_facts(db, scene, rows, changes, status):
+    index = {(r["subject"], r["predicate"]): r for r in rows}
+    for item in changes:
         key = item["subject"], item["predicate"]
         old = index.get(key)
         db.execute("INSERT INTO edit_log(previous,updated) VALUES(?,?)",
@@ -67,8 +71,8 @@ def commit(db, expected, changes):
             INSERT INTO facts VALUES(:subject,:kind,:predicate,:value,:target,:scene)
             ON CONFLICT(subject,predicate,scene) DO UPDATE SET value=excluded.value,target=excluded.target
         """, dict(item, scene=scene))
-        db.execute("INSERT OR REPLACE INTO evidence VALUES(?,?,?,'確定編集','設定編集',NULL,NULL)",
-                   (*key, scene))
+        db.execute("INSERT OR REPLACE INTO evidence VALUES(?,?,?,?,?,NULL,NULL)",
+                   (*key, scene, status, "設定編集" if status == "確定編集" else "場面生成"))
     return len(changes)
 
 
