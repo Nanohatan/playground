@@ -355,6 +355,39 @@ MCP の context は通常の facts とは別に truths を返します。人物�
 
 展開方針は作品別に保存され、DBバックアップと静的HTMLにも含まれます。設定リセット時には消去されます。AIは方針を自動更新しません。
 
+## ポータルの執筆だけを Gemma に切り替える
+
+通常の `python wiki.py --serve` では相談と執筆の両方に Codex を使います。Gemma を選ぶと、冒頭の試作・本稿生成・選択範囲の推敲だけを Colab に送ります。設定提案、文体分析、あらすじ案、プロット、作品相談、執筆相談には Codex を使います。CLI の rewrite.py と generate.py は従来どおりです。
+
+### Dev Container から起動
+
+1. 原稿を保存します。現在のサーバーを端末で起動した場合は Ctrl+C で停止します。自動起動の場合は `pgrep -af 'wiki[.]py --serve'` で対象の PID を確認し、`kill PID` でそのプロセスだけを停止してください。
+2. Dev Container の novel-maker 直下で `bash colab/serve.sh` を実行します。初回はコンテナ内に Google Cloud CLI を導入し、端末の案内から Google にログインします。認証には Colab と Google Cloud のスコープを要求します。専用の認証情報はコンテナ内の `~/.config/novel-gcloud/` に保存します。
+3. T4 を確保して GPU を確認した後、ポータルが起動します。ブラウザを再読み込みし、上部に「執筆 · Gemma」と出ていることを確認します。初回の執筆でモデルをロードし、同じセッション内では再利用します。
+4. 終了は Ctrl+C を押します。このスクリプトが確保したセッションに停止を依頼します。強制終了や通信障害時は停止できない場合があります。下記のコマンドで確認し、残っていたら起動時に表示された名前を指定して停止してください。
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/novel-gcloud/application_default_credentials.json"
+colab --auth=adc sessions
+colab --auth=adc stop -s セッション名
+```
+
+自動アイドル停止はありません。起動中は GPU の利用枠を消費する場合があります。認証を取り消す場合は `CLOUDSDK_CONFIG="$HOME/.config/novel-gcloud" gcloud auth application-default revoke` を使います。
+
+### 既存セッションを使う場合
+
+```bash
+python wiki.py --serve --writer gemma --colab-session novel-gemma
+```
+
+この場合は自分でセッションを開始・停止します。既定は OAuth2 です。ADC 認証を使う場合は `--colab-auth adc` を追加します。サーバーから非対話で `colab exec` を実行できることが前提です。
+
+### 送信内容と制限
+
+- Colab には生成の指示、絶対の真実（非開示を含む）、展開方針の執筆用指定、機能ごとの原稿・設定・文体資料を送ります。生成処理はリモートの Python カーネルで実行されます。専用のセッションを使ってください。
+- 1回に1件だけ実行します。ブラウザは完了まで結果を問い合わせます。画面を閉じても生成は続きます。本稿は別稿として保存し、推敲と試作の結果は画面で確認します。エラー時に別のモデルへ自動転送しません。
+- ポータルでは生成上限4,096トークン、入力と生成枠の合計上限16,384トークンです。上限に達した場合、途中の本文は保存しません。
+
 ## Colab の T4 で Gemma を試す
 
 VS Code で **Dev Containers: Rebuild Container** を実行します。Dev Container の専用仮想環境 `/opt/colab` に [Google Colab CLI](https://pypi.org/project/google-colab-cli/) が入ります。仮想環境の切り替えは不要です。以下はコンテナの novel-maker 直下で実行します。
