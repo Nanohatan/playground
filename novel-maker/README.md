@@ -357,6 +357,8 @@ MCP の context は通常の facts とは別に truths を返します。人物�
 
 ## ポータルの執筆だけを Gemma に切り替える
 
+Colab 起動時は「プロット」「原稿」上部の「執筆モデル」で Codex CLI と Gemma を切り替えられます。選択は同じタブで保持され、次の執筆依頼から反映されます。Codex CLI に戻しても GPU は解放されません。
+
 通常の `python wiki.py --serve` では相談と執筆の両方に Codex を使います。Gemma を選ぶと、冒頭の試作・本稿生成・選択範囲の推敲だけを Colab に送ります。設定提案、文体分析、あらすじ案、プロット、作品相談、執筆相談には Codex を使います。CLI の rewrite.py と generate.py は従来どおりです。
 
 ### Dev Container から起動

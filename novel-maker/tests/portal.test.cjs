@@ -401,3 +401,18 @@ test('展開方針の相互リンクと最小入力での追加',async()=>{
  assert.deepEqual(sent.people,[]);
  assert.equal(sent.truth,null);
 });
+test('プロットで執筆をCLIに切り替え、原稿でも選択を維持する',async()=>{
+ const {visit,elements:e,win}=load(html,{...data,writer:'gemma',writerModel:'Gemma',cliModel:'test'});
+ visit('#/plot');await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(e.writerChoice.value,'gemma');
+ e.writerChoice.value='codex';e.writerChoice.onchange();
+ visit('#/draft');
+ assert.equal(e.writerChoice.value,'codex');
+ assert.equal(e.writerNotice.hidden,true);
+ const sent=[];
+ win.fetch=async(url,opts)=>{sent.push(opts.headers['X-Writer']);return {ok:true,json:async()=>({})}};
+ await win.portalRequest('/outline/write');
+ e.writerChoice.value='gemma';e.writerChoice.onchange();
+ await win.portalRequest('/outline/write');
+ assert.deepEqual(sent,['codex','gemma']);
+});

@@ -138,10 +138,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError("入力形式が不正です。")
             writing = ai.is_writing(self.path, body.get("mode"))
-            remote = gemma is not None and writing
-            if writing and self.headers.get("X-Writer", "codex") != ("gemma" if remote else "codex"):
+            selected = self.headers.get("X-Writer", "" if gemma else "codex")
+            remote = writing and selected == "gemma"
+            if writing and (selected not in ("codex", "gemma") or (remote and gemma is None)):
                 raise ValueError("執筆モデルが変わりました。ページを再読み込みしてください。")
-            if remote:
+            if writing and gemma is not None:
                 lock = write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
@@ -149,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("作品が切り替わりました。ページを再読み込みしてください。")
                 project_id = project.identifier(db) or "original"
                 route = self.path
+                if writing and jobs.busy():
+                    raise ValueError("執筆処理が進行中です。完了を待ってください。")
                 if route == "/writer/result":
                     result = jobs.poll(project_id, body.get("job"))
                 elif remote:

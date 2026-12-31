@@ -260,6 +260,26 @@ function toggleMenu(open){
  $('navigation').classList.toggle('open',open);
  $('menu').setAttribute('aria-expanded',String(open));
 }
+let preferCLI=false;
+try{preferCLI=sessionStorage.getItem('preferCLI')==='1'}catch{}
+function selectedWriter(){
+ return model.writer==='gemma'&&!preferCLI?'gemma':'codex';
+}
+function updateWriter(){
+ const available=model.writer==='gemma',remote=selectedWriter()==='gemma';
+ $('writerChoice').value=selectedWriter();
+ $('codexChoice').textContent='Codex CLI · '+model.cliModel;
+ $('gemmaChoice').disabled=!available;
+ $('writerNotice').hidden=!remote;
+ $('writerHint').textContent=!available?'Gemma を使うには Colab 起動が必要です。':
+  remote?'次の執筆から使用します。':'Colab の GPU は確保されたままです。';
+ $('cliButton').textContent=remote?'執筆 · Gemma':'CLI · '+model.cliModel;
+}
+$('writerChoice').onchange=()=>{
+ preferCLI=$('writerChoice').value==='codex';
+ try{sessionStorage.setItem('preferCLI',preferCLI?'1':'0')}catch{}
+ updateWriter();
+};
 function render(){
  toggleMenu(false);closeSearch();$('status').textContent='';
  let [page,arg,tab]=location.hash.replace(/^#\/?/,'').split('/').map(s=>{try{return decodeURIComponent(s)}catch{return ''}});
@@ -299,7 +319,8 @@ function render(){
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
- $('writerNotice').hidden=!online||!['draft','plot'].includes(section)||!model.writerModel||model.writerModel===model.cliModel;
+ $('writerPicker').hidden=!online||!['draft','plot'].includes(section);
+ updateWriter();
  if($('addDirection'))$('addDirection').onclick=()=>editDirection();
  if($('editDirection'))$('editDirection').onclick=()=>editDirection(model.directions.find(d=>d.id===arg));
  if(section==='truths'){
@@ -390,7 +411,7 @@ async function portalRequest(url,body={}){
  return result;
 }
 async function sendRequest(url,body){
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Writer':model.writer||'codex','X-Project':model.projectId||'original'},body:JSON.stringify(body)});
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Editor':'1','X-Writer':selectedWriter(),'X-Project':model.projectId||'original'},body:JSON.stringify(body)});
  if(response.status===403)throw Error('アクセスが拒否されました（403）。Cloudflare Accessのログイン状態と、private/tunnel-origin.txt のURLを確認してください。');
  if(response.status===401)throw Error('認証が必要です。ページを開き直してログインしてください。');
  if(response.status===502)throw Error('Dev Containerと8765番ポートの転送を確認してください。');
@@ -460,7 +481,7 @@ if(online){
  };
  $('createProject').onclick=()=>changeProject('create',{title:$('newTitle').value.trim()});
  $('cliButton').hidden=false;
- $('cliButton').textContent=model.writerModel&&model.writerModel!==model.cliModel?'執筆 · Gemma':'CLI · '+model.cliModel;
+ updateWriter();
  $('cliButton').onclick=()=>{$('cliDialog').showModal();checkCli(false)};
  $('cliRefresh').onclick=()=>checkCli(false);
  $('cliTest').onclick=()=>checkCli(true);
@@ -491,8 +512,8 @@ async function checkCli(test){
   }else{
    const data=await portalRequest('/cli/status');
    info.replaceChildren();
-   for(const [key,value] of [['アシスト',data.model],['執筆',model.writerModel||data.model],
-    ...(data.writerSession?[['Colab セッション',data.writerSession],['執筆状況',data.writerStatus]]:[]),['CLI バージョン',data.version],['認証',data.auth],['物語DB（MCP）',data.mcp],['モデル応答','未確認']]){
+   for(const [key,value] of [['アシスト',data.model],['執筆',selectedWriter()==='gemma'?model.writerModel:data.model],
+    ...(data.writerSession?[['Colab セッション',data.writerSession],['Colab の状態',data.writerStatus]]:[]),['CLI バージョン',data.version],['認証',data.auth],['物語DB（MCP）',data.mcp],['モデル応答','未確認']]){
     show(info,'dt',key);
     const field=show(info,'dd',value);
     if(key==='モデル応答')field.id='modelReply';

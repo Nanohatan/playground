@@ -43,10 +43,14 @@ class JobsTest(unittest.TestCase):
                 return body
             try:
                 query=dict(events=[],mode="opening",episode=1,opening="港で待つ")
-                post("/outline/preview",query,writer="codex",status=400)
+                post("/outline/preview",query,writer="unknown",status=400)
+                with patch("backend.editor.ask",return_value="CLIの本文"):
+                    self.assertEqual(post("/outline/preview",query,writer="codex"),{"text":"CLIの本文"})
+                self.assertFalse(entered.is_set())
                 key=post("/outline/preview",query)["writingJob"]
                 if not entered.wait(1): jobs.job.result(timeout=1)
                 post("/outline/preview",query,status=400)
+                post("/outline/preview",query,writer="codex",status=400)
                 post("/projects/switch",{},status=400)
                 post("/outline/load",{"episode":1})
                 self.assertEqual(post("/writer/result",{"job":key})["writingJob"],key)

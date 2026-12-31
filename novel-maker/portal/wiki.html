@@ -21,7 +21,12 @@
 </header>
 <nav id="navigation" aria-label="作品メニュー"></nav>
 <main>
-<p class="box pad" id="writerNotice" hidden>執筆は Gemma 4 E2B IT（Colab）です。試し書き・本稿生成・推敲では本文や設定などの執筆資料を Colab に送ります。相談は Codex が担当します。</p>
+<div class="box pad" id="writerPicker" hidden>
+<label for="writerChoice">執筆モデル</label>
+<select id="writerChoice"><option value="codex" id="codexChoice">Codex CLI</option><option value="gemma" id="gemmaChoice">Gemma 4 E2B IT（Colab）</option></select>
+<small id="writerHint"></small>
+<p id="writerNotice" hidden>執筆は Gemma 4 E2B IT（Colab）です。試し書き・本稿生成・推敲では本文や設定などの執筆資料を Colab に送ります。相談は Codex が担当します。</p>
+</div>
 <div id="view"></div>
 <section id="consultation" hidden>
 <div class="section-title"><h1>作品相談</h1><div class="row"><select id="threadList" aria-label="相談履歴"></select><button id="newThread" class="secondary">＋ 新しい相談</button></div></div>
