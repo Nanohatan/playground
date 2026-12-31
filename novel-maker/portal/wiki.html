@@ -226,6 +226,27 @@
 </div>
 </form>
 </dialog>
+<dialog id="serialDialog" aria-labelledby="serialHeading">
+<div class="row"><h2 id="serialHeading">一冊を生成</h2><button id="serialClose" class="ghost">閉じる</button></div>
+<p>新規作品にあらすじ・人物・相関図・世界設定・絶対の真実・展開方針・15ビート・各話のプロットを登録し、本文を順に保存します。生成中はこのページを開いたままにしてください。</p>
+<fieldset id="serialFields">
+<label>テーマ・人物・読後感<textarea id="serialTheme" rows="5" maxlength="3000" placeholder="西洋風ファンタジー。冷静な女伯爵と五人の王子。痛快な結末に。"></textarea></label>
+<label>全話数（0でおまかせ、最大30話）<input id="serialCount" type="number" min="0" max="30" value="0"></label>
+<label>1話の目安字数<input id="serialSize" type="number" min="500" max="8000" value="3000"></label>
+</fieldset>
+<p id="serialStatus" role="status"></p>
+<div class="bar"><button id="serialStart" disabled>生成開始</button><button id="serialPause" disabled>処理後に停止</button><button id="serialBook" hidden>EPUB出力</button></div>
+</dialog>
+<dialog id="epubDialog" aria-labelledby="epubHeading">
+<div class="row"><h2 id="epubHeading">EPUB出力</h2><button class="ghost" id="epubClose">閉じる</button></div>
+<label>書名<input id="epubTitle" maxlength="200" required></label>
+<label>著者名（任意）<input id="epubAuthor" maxlength="200"></label>
+<p>生成の古い順に並べています。別稿を外すにはチェックを外してください。日時が推定の原稿は順番をご確認ください。</p>
+<div class="bar"><button id="epubAll" class="ghost">全選択</button><button id="epubNone" class="ghost">全解除</button><button id="epubReset" class="ghost">生成順に戻す</button></div>
+<div id="epubItems"></div>
+<div class="bar"><span id="epubCount"></span><button id="epubDownload">1冊にまとめて保存</button></div>
+<output role="status" id="epubStatus"></output>
+</dialog>
 <dialog id="draftTrash"><div class="row"><h2>原稿のごみ箱</h2><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
 <div id="trashItems"></div><output id="trashStatus" role="status"></output></dialog>
 <dialog id="newDraft"><h2>新しい原稿</h2>

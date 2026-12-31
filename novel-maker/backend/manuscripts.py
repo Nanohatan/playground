@@ -50,7 +50,8 @@ def handle(root, db, route, payload, ask):
         if not isinstance(title,str) or len(title)>150 or "\n" in title:
             raise ValueError("題名は150文字以内の1行で入力してください。")
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"episode-{episode:03}-{uuid.uuid4().hex[:12]}.md"
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S%fZ")
+        path = folder / f"episode-{episode:03}-{stamp}-{uuid.uuid4().hex[:12]}.md"
         with path.open("x", encoding="utf-8") as out:
             out.write(body or f"# 第{episode}話　{title.strip()}".rstrip()+"\n\n")
         return document(path)

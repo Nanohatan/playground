@@ -74,6 +74,8 @@ $('createDraft').onclick=()=>createDraft(Number($('draftNumber').value),$('draft
 $('saveCopy').onclick=()=>createDraft(current.episode,'',current.text,current);
 function bindWriter(doc){
  loadWriter(doc);
+ if($('openSerial'))$('openSerial').onclick=openSerial;
+ if($('openEpub'))$('openEpub').onclick=openEpub;
  if($('openTrash'))$('openTrash').onclick=openTrash;
  for(const b of document.querySelectorAll('[data-remove-draft]'))b.onclick=()=>removeDraft(b.dataset.removeDraft);
  if($('startDraft'))$('startDraft').onclick=()=>{
@@ -365,4 +367,113 @@ async function openTrash(){
    });
   }
  }catch(e){status.textContent=e.message}
+}
+
+let bookParts=[];
+function bookCount(){
+ const n=bookParts.filter(p=>p.include).length;
+ $('epubCount').textContent=n+' / '+bookParts.length+'件を収録';
+ $('epubDownload').disabled=!n;
+}
+function drawBook(){
+ const list=$('epubItems');
+ list.replaceChildren();
+ bookParts.forEach((part,i)=>{
+  const row=show(list,'div','');
+  const label=show(row,'label',''),check=show(label,'input','');
+  check.type='checkbox';check.checked=part.include;
+  check.onchange=()=>{part.include=check.checked;bookCount()};
+  const text=show(label,'span',part.title);
+  const date=part.date?new Date(part.date).toLocaleString('ja-JP'):'日時不明';
+  show(text,'small',date+(part.estimated?'（推定）':'')+' ・ '+part.id);
+  for(const [offset,arrow] of [[-1,'↑'],[1,'↓']]){
+   const dest=i+offset;
+   const b=control(row,arrow,()=>{
+    bookParts.splice(i,1);bookParts.splice(dest,0,part);
+    drawBook();list.children[dest].scrollIntoView({block:'nearest'});
+   });
+   b.className='secondary';b.disabled=!bookParts[dest];
+   b.setAttribute('aria-label',part.title+(offset<0?'を上へ':'を下へ'));
+  }
+ });
+ bookCount();
+}
+async function openEpub(){
+ const dialog=$('epubDialog'),status=$('epubStatus');
+ bookParts=[];drawBook();
+ $('epubTitle').value=model.title;$('epubAuthor').value='';
+ dialog.showModal();
+ if(pendingDraft()){status.textContent='未保存の原稿があります。保存後に開き直してください。';return}
+ status.textContent='原稿を確認中…';
+ try{
+  const data=await portalRequest('/epub/contents');
+  bookParts=data.items.map((part,index)=>({...part,index,include:true}));
+  drawBook();
+  status.textContent=bookParts.length?'':'本文のある原稿がありません。';
+ }catch(e){status.textContent=e.message}
+}
+$('epubClose').onclick=()=>$('epubDialog').close();
+$('epubAll').onclick=()=>{bookParts.forEach(p=>p.include=true);drawBook()};
+$('epubNone').onclick=()=>{bookParts.forEach(p=>p.include=false);drawBook()};
+$('epubReset').onclick=()=>{bookParts.sort((a,b)=>a.index-b.index);drawBook()};
+$('epubDownload').onclick=async()=>{
+ const title=$('epubTitle').value.trim(),author=$('epubAuthor').value.trim();
+ const status=$('epubStatus'),button=$('epubDownload');
+ if(!title){status.textContent='書名を入力してください。';return}
+ const items=bookParts.filter(p=>p.include).map(({id,version})=>({id,version}));
+ button.disabled=true;status.textContent='EPUBを作成中…';
+ try{
+  const blob=await sendRequest('/epub/export',{title,author,items});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download=Array.from(title.replace(/[\\/:*?"<>|]/g,'_')).slice(0,60).join('')+'.epub';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  status.textContent=items.length+'件をまとめてダウンロードを開始しました。';
+ }catch(e){status.textContent=e.message}
+ finally{bookCount()}
+};
+
+async function openSerial(){
+ const dialog=$('serialDialog'),status=$('serialStatus'),start=$('serialStart'),
+       pause=$('serialPause'),close=$('serialClose'),book=$('serialBook'),fields=$('serialFields');
+ let state,stop=false,changed=false;
+ start.disabled=fields.disabled=book.hidden=true;
+ close.onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(close.disabled)e.preventDefault()};
+ dialog.onclose=()=>{if(changed)location.reload()};
+ book.onclick=()=>{dialog.onclose=null;dialog.close();$('epubDialog').addEventListener('close',()=>location.reload(),{once:true});openEpub()};
+ dialog.showModal();
+ status.textContent='作品を確認中…';
+ function display(){
+  fields.disabled=!!state.total;
+  const complete=state.total>0&&state.done===state.total;
+  book.hidden=!complete;
+  start.disabled=complete;
+  start.textContent=state.total?'続きから生成':'生成開始';
+  if(state.total){
+   $('serialTheme').value=state.theme;
+   $('serialSize').value=state.size;
+   $('serialCount').value=state.total;
+  }
+  status.textContent=(state.total?state.done+' / '+state.total+'話 保存済み':'構成1回と各話ごとにAIを実行します。')+'　執筆モデル '+selectedWriter();
+ }
+ try{state=await portalRequest('/serial/status');display()}
+ catch(e){status.textContent=e.message;return}
+ pause.onclick=()=>{stop=true;pause.disabled=true;status.textContent='現在の処理が終わったら停止します。'};
+ start.onclick=async()=>{
+  stop=false;
+  close.disabled=start.disabled=fields.disabled=true;
+  pause.disabled=false;
+  try{
+   do{
+    status.textContent=state.total?'第'+(state.done+1)+'話 / 全'+state.total+'話を執筆中…':'人物と全体構成を作成中…';
+    state=await portalRequest('/serial/step',{done:state.done,planned:!!state.total,theme:$('serialTheme').value,
+      count:$('serialCount').valueAsNumber,size:$('serialSize').valueAsNumber});
+    changed=true;
+   }while(!stop&&state.done<state.total);
+   display();
+  }catch(e){display();status.textContent=e.message}
+  finally{close.disabled=false;pause.disabled=true}
+ };
 }

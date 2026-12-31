@@ -6,7 +6,7 @@ import subprocess
 from backend import manuscripts as drafts_api
 from urllib.parse import urlsplit
 
-from backend import structure, artwork, truths, directions, trials
+from backend import serial, structure, artwork, truths, directions, trials
 from backend import editor
 from backend import cli_status, ai
 from backend.ai import codex
@@ -32,6 +32,8 @@ def write_remote(route, body, project_id, engines):
         db.row_factory = sqlite3.Row
         if (project.identifier(db) or "original") != project_id:
             raise ValueError("作品が切り替わりました。")
+        if route == "/serial/step":
+            return serial.step(root, db, body, engines)
         return editor.action(root, db, route, body, engines=engines)
 
 
@@ -103,7 +105,9 @@ def allowed_origin(host, origin):
 class Handler(BaseHTTPRequestHandler):
     def send(self, body, code=200, mime="text/html"):
         self.send_response(code)
-        self.send_header("Content-Type", mime if mime.startswith("image/") else mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime.startswith("image/") or mime=="application/epub+zip" else mime + "; charset=utf-8")
+        if mime=="application/epub+zip":
+            self.send_header("Content-Disposition", 'attachment; filename="novel.epub"')
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Length", str(len(body)))
@@ -138,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             lock = nullcontext() if (self.path.startswith(("/cli/","/consult/")) and self.path!="/consult/apply") or self.path in ("/draft/chat","/character/describe","/character/suggest","/analysis/run") else write_lock
             if not isinstance(body, dict):
                 raise ValueError("入力形式が不正です。")
-            writing = ai.is_writing(self.path, body.get("mode"))
+            writing = self.path == "/serial/step" or ai.is_writing(self.path, body.get("mode"))
             selected = self.headers.get("X-Writer", "" if gemma else "codex")
             remote = writing and selected == "gemma"
             starting = self.path in ("/trials/start", "/trials/resume")
@@ -156,13 +160,18 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("執筆処理が進行中です。完了を待ってください。")
                 if trial_runner.busy() and (writing or route.startswith(("/projects/", "/backup/")) or route == "/consult/apply"):
                     raise ValueError("試作を一時停止し、生成中の1本が完了してから操作してください。")
-                if route.startswith("/trials/"):
+                if route in ("/epub/contents","/epub/export"):
+                    from backend import epub
+                    result = epub.handle(root,db,route,body)
+                elif route.startswith("/trials/"):
                     result = trial_runner.handle(db, data / "story.sqlite", route[8:], body, selected,
                                                  gemma if selected == "gemma" else codex.ask)
                 elif route == "/writer/result":
                     result = jobs.poll(project_id, body.get("job"))
-                elif remote:
-                    engines = ai.Engines(assistant=codex.ask, writer=gemma)
+                elif route == "/serial/status":
+                    result = serial.state(root,db)
+                elif remote or route == "/serial/step":
+                    engines = ai.Engines(assistant=codex.ask, writer=gemma if remote else codex.ask)
                     result = jobs.start(project_id, lambda: write_remote(route, body, project_id, engines))
                 else:
                     if jobs.busy() and (route.startswith(("/projects/","/backup/")) or route == "/consult/apply"):
@@ -170,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = editor.action(root, db, route, body)
                     if route == "/cli/status" and gemma:
                         result.update(writerSession=gemma.session, writerStatus=gemma.status)
+            if route == "/epub/export":
+                return self.send(result, mime="application/epub+zip")
             code = 200
         except json.JSONDecodeError:
             code, result = 400, {"error": "JSON形式を読み取れません。依頼を具体的にして再試行してください。"}

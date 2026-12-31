@@ -213,7 +213,7 @@ function detail(n,tab){
 function draftPage(id){
  const d=model.drafts.find(x=>x.id===id);
  if(online&&d?.episode)return '';
- if(online&&!d)return title('原稿','<div class="row"><button id="openTrash" class="secondary">ごみ箱</button><button id="startDraft">＋ 新しい原稿</button></div>')+box('原稿一覧',draftLinks());
+ if(online&&!d)return title('原稿','<div class="bar"><button id="openSerial">一冊を生成</button><button id="openEpub" class="secondary">EPUB出力</button><button id="openTrash" class="secondary">ごみ箱</button><button id="startDraft">＋ 新しい原稿</button></div>')+box('原稿一覧',draftLinks());
  return title('原稿','<span class="pill">閲覧のみ</span>')+
  (d?grid('<section class="box"><h2>'+esc(draftTitle(d))+'</h2><div class="reader '+($('serif').checked?'serif':'')+'">'+esc(d.body)+'</div></section>',box('原稿一覧',draftLinks())):box('原稿一覧',draftLinks()));
 }
@@ -421,6 +421,7 @@ async function sendRequest(url,body){
  if(response.status===403)throw Error('アクセスが拒否されました（403）。Cloudflare Accessのログイン状態と、private/tunnel-origin.txt のURLを確認してください。');
  if(response.status===401)throw Error('認証が必要です。ページを開き直してログインしてください。');
  if(response.status===502)throw Error('Dev Containerと8765番ポートの転送を確認してください。');
+ if(url==='/epub/export'&&response.ok&&response.headers.get('Content-Type')?.startsWith('application/epub+zip'))return response.blob();
  let result;
  try{result=await response.json()}
  catch{throw Error('サーバーの応答を読み取れませんでした（HTTP '+response.status+'）。')}

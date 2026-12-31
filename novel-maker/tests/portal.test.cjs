@@ -500,3 +500,34 @@ test('15ビートの話数割当、提案の採用、保存後の各話への連
  assert.equal(e.trial.hidden,false);
  assert.equal(e.episodeEvents.hidden,true);
 });
+test('EPUBの収録順を編集し、生成順へ戻しても収録対象を保持する',async()=>{
+ const {elements:e,win}=load(html,data);
+ e.epubDialog.showModal=()=>{};
+ win.fetch=async()=>({ok:true,json:async()=>({items:[{id:'a',title:'先'},{id:'b',title:'後'}]})});
+ await win.openEpub();
+ const first=e.epubItems.children[0];
+ const check=first.children[0].children[0];
+ check.checked=false;check.onchange();
+ first.children[2].onclick();
+ assert.equal(e.epubItems.children[0].children[0].children[1].textContent,'後');
+ e.epubReset.onclick();
+ assert.equal(e.epubItems.children[0].children[0].children[1].textContent,'先');
+ assert.equal(e.epubItems.children[0].children[0].children[0].checked,false);
+ e.epubNone.onclick();assert.equal(e.epubDownload.disabled,true);
+ e.epubAll.onclick();assert.equal(e.epubCount.textContent,'2 / 2件を収録');
+});
+test('一冊生成で構成を作成し、最終話の保存後にEPUB出力を表示',async()=>{
+ const {elements:e,win}=load(html,data);
+ e.serialDialog.showModal=()=>{};
+ const requests=[];
+ win.fetch=async(url,opts)=>{
+  requests.push([url,JSON.parse(opts.body).done]);
+  const n=requests.length;
+  return {ok:true,json:async()=>({total:n===1?0:2,done:Math.max(0,n-2),size:3000,theme:'星'})};
+ };
+ await win.openSerial();
+ await e.serialStart.onclick();
+ assert.deepEqual(requests,[['/serial/status',undefined],['/serial/step',0],['/serial/step',0],['/serial/step',1]]);
+ assert.equal(e.serialBook.hidden,false);
+ assert.equal(e.serialStart.disabled,true);
+});
