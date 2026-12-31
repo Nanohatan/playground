@@ -7,6 +7,11 @@
 <div id="planner" hidden>
 <label for="goal">この話の目的</label>
 <textarea id="goal" rows="3" maxlength="2000" placeholder="例　初対面の二人が互いの素性を知らないまま、ひとつだけ秘密を共有する。"></textarea>
+<label for="plotSearch">参照する登場人物（複数選択可）</label>
+<p>選んだ人物の設定を展開・あらすじ・試し書き・本稿で優先します。全員を登場させる必要はありません。選択はプロットと一緒に保存されます。</p>
+<input type="search" id="plotSearch" placeholder="人物名で絞り込み">
+<p id="plotSelected" aria-live="polite"></p>
+<div id="plotPeople" role="group" aria-label="参照する登場人物"></div>
 <article id="trial">
 <h2>執筆前の試作</h2>
 <p>あらすじ案は Codex が作成します。試し書きと本稿生成には選択中の執筆モデルを使います。試作は原稿や設定に保存されません。</p>

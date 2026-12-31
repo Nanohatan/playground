@@ -110,7 +110,12 @@ test('あらすじの編集後は冒頭だけで文体を比較できる',async(
   sent.push(JSON.parse(body));
   return {ok:true,json:async()=>({choices:[['朝'],['出発','到着','帰還'],['夜']],text:'朝だった。'})};
  };
+ e.plotSearch.value='澪';e.plotSearch.oninput();
+ const check=e.plotPeople.children[0].children[0];
+ check.checked=true;check.onchange();
+ assert.equal(e.state.textContent,'未保存');
  e.trialSummary.onclick();await tick();
+ assert.deepEqual(sent.at(-1).people,[1]);
  assert.equal(e.trialChoices.children.length,3);
  e.trialChoices.children[1].children[2].onclick();
  assert.equal(e.trialLines.value,'1. 出発\n2. 到着\n3. 帰還');
@@ -119,6 +124,7 @@ test('あらすじの編集後は冒頭だけで文体を比較できる',async(
   e.trialStyle.value=style;e.trialOpening.onclick();await tick();
   assert.equal(sent.at(-1).opening,'夜明け');
   assert.equal(sent.at(-1).style,style);
+  assert.deepEqual(sent.at(-1).people,[1]);
   assert.ok(!JSON.stringify(sent.at(-1)).includes('帰還'));
  }
  assert.equal(e.trialResults.children.length,2);

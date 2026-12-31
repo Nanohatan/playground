@@ -27,6 +27,23 @@ class OutlineTest(unittest.TestCase):
         with self.db:
             return editor.action(self.root, self.db, "/outline/" + name, self.plan | kwargs)
 
+    def test_people(self):
+        with self.db:
+            self.db.executemany("INSERT INTO entities VALUES(?,?,?)",
+                                [(1, "海", "人物"), (2, "港", "場所"), (3, "月", "人物")])
+        for invalid in ([2], [99], [True], [1,1], "月"):
+            with self.assertRaises(ValueError):
+                self.request("save", people=invalid)
+        self.request("save", people=[1,3])
+        self.assertEqual(self.request("load")["people"], [1,3])
+        with self.db:
+            self.db.execute("UPDATE entities SET name='海斗' WHERE id=1")
+        self.assertIn("海斗", outline.for_writing(self.root, 1))
+        with patch("backend.mcp_client.fetch_context", return_value={"facts":[]}), patch(
+                "backend.editor.ask", return_value=json.dumps([self.event]*3)) as ask:
+            self.request("suggest", mode="next", people=[1,3])
+            self.assertIn('["海斗", "月"]', ask.call_args.args[0])
+
     def test_isolation(self):
         self.request("save")
         self.assertEqual(self.request("load")["events"], [self.event])

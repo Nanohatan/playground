@@ -64,12 +64,36 @@ function add(items){
  if(events.length+items.length>50){$('status').textContent='1話は50件までです。';return}
  events.push(...items);changed();drawPlan();$('timeline').lastChild.scrollIntoView({block:'nearest'});
 }
+let plotPeople=new Set();
+function drawPlotPeople(){
+ const box=$('plotPeople'),query=$('plotSearch').value.trim().toLowerCase();
+ const candidates=model.entities.filter(p=>p.kind==='人物'||person(p.name));
+ box.replaceChildren();
+ function summary(){
+  const names=candidates.filter(p=>plotPeople.has(p.id)).map(p=>p.name);
+  $('plotSelected').textContent=names.length?'選択中（'+names.length+'人）　'+names.join('、'):'指定なし';
+ }
+ summary();
+ for(const p of candidates){
+  if(!p.name.toLowerCase().includes(query)&&!plotPeople.has(p.id))continue;
+  const label=show(box,'label',''),check=show(label,'input','');
+  check.type='checkbox';check.checked=plotPeople.has(p.id);
+  show(label,'span',p.name);
+  check.onchange=()=>{
+   if(check.checked)plotPeople.add(p.id);else plotPeople.delete(p.id);
+   summary();changed();
+  };
+ }
+ if(!box.children.length)show(box,'p',candidates.length?'該当する人物はいません。':'登場人物が未登録です。');
+}
+$('plotSearch').oninput=drawPlotPeople;
 function loadPlan(){
  if(dirty&&!confirm('未保存の編集を破棄して読み込みますか？'))return;
  const n=Number($('episode').value);
  run('/outline/load',{episode:n},data=>{
   $('trialLines').value=$('trialStyle').value=$('trialStatus').textContent='';
   $('trialResults').replaceChildren();$('trialChoices').replaceChildren();$('trialSaved').replaceChildren();
+  plotPeople=new Set(data.people||[]);$('plotSearch').value='';drawPlotPeople();
   episode=n;put('episode',n);events=data.events;revision=data.revision;dirty=false;
   $('heading').textContent='第'+episode+'話';$('goal').value=data.goal;
   $('state').textContent=revision?'保存済み':'新規';
@@ -77,7 +101,7 @@ function loadPlan(){
   $('planner').hidden=false;$('options').replaceChildren();drawPlan();
  });
 }
-function plan(){return {episode,revision,goal:$('goal').value,events}}
+function plan(){return {episode,revision,goal:$('goal').value,people:[...plotPeople],events}}
 $('loadPlan').onclick=loadPlan;$('goal').oninput=changed;
 $('manual').onclick=()=>add([{title:'',trigger:'',action:'',change:''}]);
 $('savePlan').onclick=()=>run('/outline/save',plan(),data=>{
@@ -149,7 +173,7 @@ $('trialOpening').onclick=()=>{
  const opening=$('trialLines').value.trim().split('\n')[0].replace(/^(?:[-*・•]|\d+[.、)．])\s*/,'').trim();
  const style=$('trialStyle').value.trim(),status=$('trialStatus');
  if(!opening){status.textContent='先にあらすじを生成するか、冒頭の場面を入力してください。';return}
- run('/outline/preview',{episode,goal:$('goal').value,events:[],mode:'opening',opening,style},data=>{
+ run('/outline/preview',{...plan(),events:[],mode:'opening',opening,style},data=>{
   const box=$('trialResults'),card=show(box,'article','');
   show(card,'h3','試し書き '+box.children.length+'　'+Array.from(data.text).length+'字');
   show(card,'small',opening+'\n'+(style||'登録済みの文体・執筆指示を使用'));
@@ -162,7 +186,7 @@ $('trialWrite').onclick=()=>{
  const items=$('trialLines').value.split('\n').map(x=>x.trim().replace(/^(?:[-*・•]|\d+[.、)．])\s*/,'').trim()).filter(Boolean);
  if(!items.length||items.length>5){status.textContent='採用するあらすじを1〜5項目で入力してください。';return}
  if(!confirm('第'+episode+'話を次の内容で執筆し、別稿として保存しますか？\n\n'+items.map((x,i)=>(i+1)+'. '+x).join('\n')))return;
- run('/outline/write',{episode,goal:$('goal').value,events:[],items,style:$('trialStyle').value.trim()},draft=>{
+ run('/outline/write',{...plan(),events:[],items,style:$('trialStyle').value.trim()},draft=>{
   model.drafts.unshift({...draft,date:new Date().toISOString()});indexData();
   $('trialSaved').innerHTML=link(path('draft',draft.id),'第'+draft.episode+'話の本稿を開く');
   status.textContent='原稿に保存しました。';

@@ -32,16 +32,27 @@ def read(db, episode):
     return dict(json.loads(row[1]), revision=row[0])
 
 
+def references(db, ids):
+    if ids == []:
+        return {}
+    names = dict(db.execute("SELECT id,name FROM entities WHERE kind='人物'"))
+    if (not isinstance(ids, list) or any(type(i) is not int or i not in names for i in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("参照する登場人物を選び直してください。")
+    return {"設定・口調・人物関係を優先して参照する人物（全員の登場は不要）": [names[i] for i in ids]}
+
+
 def for_writing(root, episode):
     path = root / "data/story.sqlite"
     with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='outlines'").fetchone():
             raise SystemExit("執筆室でアウトラインを先に保存してください。")
         plan = read(db, episode)
+        refs = references(db, plan.get("people", []))
     if not plan["events"]:
         raise SystemExit(f"第{episode}話のアウトラインが未登録です。")
     return "【今回の構成・採用順を守る】\n" + json.dumps(
-        {"狙い": plan["goal"], "小イベント": plan["events"]}, ensure_ascii=False
+        {"狙い": plan["goal"], "小イベント": plan["events"], **refs}, ensure_ascii=False
     )
 
 
@@ -55,16 +66,18 @@ def handle(root, db, route, payload, ask):
     if not isinstance(goal, str) or len(goal) > 2000:
         raise ValueError("狙いは2000文字以内で指定してください。")
     events = validate(payload.get("events"))
+    people = payload.get("people", [])
+    refs = references(db, people)
     if route == "/outline/write":
-        return write_choice(root, db, payload, ask, episode, goal)
+        return write_choice(root, db, payload, ask, episode, goal, refs)
     if route == "/outline/preview":
-        return preview(root, db, payload, ask, episode, goal, events)
+        return preview(root, db, payload, ask, episode, goal, events, refs)
     if route == "/outline/save":
         db.execute("BEGIN IMMEDIATE")
         revision = read(db, episode)["revision"]
         if revision != payload.get("revision"):
             raise ValueError("他の画面で更新されています。再度読み込んでください。")
-        raw = json.dumps(dict(goal=goal, events=events), ensure_ascii=False)
+        raw = json.dumps(dict(goal=goal, events=events, people=people), ensure_ascii=False)
         db.execute("INSERT OR REPLACE INTO outlines VALUES(?,?,?)", (episode, revision+1, raw))
         return {"revision": revision+1}
     mode = payload.get("mode")
@@ -72,6 +85,7 @@ def handle(root, db, route, payload, ask):
         raise ValueError("提案の種類を確認してください。")
 
     inputs = materials.episode_inputs(root, db, episode, summaries=True)
+    inputs.update(refs)
     inputs.update({"話数":episode,"狙い":goal,"この話の採用済み案":events})
     prompt = (
         "日本語で小説の構成案を作る。本文は書かない。ツールは使わない。"
@@ -92,7 +106,7 @@ def handle(root, db, route, payload, ask):
     return {"events": suggested}
 
 
-def preview(root, db, payload, ask, episode, goal, events):
+def preview(root, db, payload, ask, episode, goal, events, refs):
     """Try an episode opening without saving a plan, scene or manuscript."""
 
     mode = payload.get("mode")
@@ -100,8 +114,9 @@ def preview(root, db, payload, ask, episode, goal, events):
         raise ValueError("試作の種類を確認してください。")
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     inputs = {"話数": episode, "この話の目的": goal, "作品の概要": synopsis[0] if synopsis else ""}
+    inputs.update(refs)
     if mode == "summary":
-        if not (goal.strip() or events or inputs["作品の概要"].strip()):
+        if not (goal.strip() or events or refs or inputs["作品の概要"].strip()):
             raise ValueError("この話の目的、展開、作品のあらすじのいずれかを入力してください。")
         inputs["採用済みの展開"] = events
         task = (
@@ -148,7 +163,7 @@ def clean_choice(items):
     return [" ".join(x.strip().splitlines()) for x in items]
 
 
-def write_choice(root, db, payload, ask, episode, goal):
+def write_choice(root, db, payload, ask, episode, goal, refs):
     from backend.manuscripts import save_draft
 
     items = clean_choice(payload.get("items"))
@@ -158,6 +173,7 @@ def write_choice(root, db, payload, ask, episode, goal):
     directory = project.files(root, db)
     synopsis = db.execute("SELECT synopsis FROM project_info WHERE id=1").fetchone()
     inputs = materials.episode_inputs(root, db, episode, style=True)
+    inputs.update(refs)
     inputs.update({"話数":episode,"目的":goal,"採用したあらすじ":items,
                    "今回の文体指定":style,"作品概要":synopsis[0] if synopsis else ""})
     text = ask(
