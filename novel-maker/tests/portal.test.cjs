@@ -449,3 +449,23 @@ test('試作の左右スワイプ、縦スクロール、取り消しと提案�
  assert.equal(e.masterBody.value,'説明を抑える');
  assert.match(e.masterState.textContent,/未適用/);
 });
+test('共通テーマで試作を作り、生成した一組だけ評価する',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ const batch={id:'abc123',theme:'再会',target:2,done:2,writer:'codex',length:600};
+ let sent;
+ win.confirm=()=>true;
+ win.fetch=async(url,{body})=>{
+  if(url==='/trials/start')sent=JSON.parse(body);
+  const cards=[{draft:'a',text:'既存の原稿',vote:0},{batch:batch.id,draft:'b',title:'再会 ・ 試作 1',text:'駅に着いた。',vote:0}];
+  return {ok:true,json:async()=>url==='/feedback/load'?{cards,body:'',revision:0}:{batch:sent?batch:null,running:false}};
+ };
+ visit('#/feedback');await new Promise(resolve=>setImmediate(resolve));
+ e.batchTheme.value='再会';e.batchCount.value='2';e.batchLength.value='600';
+ await e.batchStart.onclick();
+ assert.equal(sent.target,2);
+ assert.equal(sent.theme,'再会');
+ assert.equal(e.batchRead.hidden,false);
+ await e.batchRead.onclick();
+ assert.equal(e.samplePassage.textContent,'駅に着いた。');
+ assert.equal(e.sampleDraft.value,batch.id);
+});

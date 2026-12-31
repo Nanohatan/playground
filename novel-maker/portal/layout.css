@@ -296,3 +296,9 @@ button.trashAction{color:var(--removed)}
 #samplePassage{display:block;user-select:text}
 #feedbackStatus:not(:empty){display:block;position:sticky;bottom:10px;background:Canvas;color:CanvasText;border:1px solid var(--line);padding:10px}
 @media(max-width:850px){#feedbackGrid{grid-template-columns:minmax(0,1fr)}}
+#trialBatch{margin-bottom:12px}
+#trialBatch summary{cursor:pointer;font-weight:600}
+#trialBatch textarea,#batchProgress{display:block;width:100%;margin:6px 0}
+#trialBatch input[type=number]{width:88px}
+#trialBatch input[type=checkbox]{width:auto}
+#batchBadge{font-weight:400;color:var(--sub)}

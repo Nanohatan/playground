@@ -10,6 +10,14 @@ def cards(root, db):
     if folder.is_symlink() or folder.parent.is_symlink():
         raise ValueError("原稿フォルダーを確認してください。")
     votes = {key: (vote, note) for key, vote, note in db.execute("SELECT * FROM expression_votes")}
+    for batch, pos, text, theme in db.execute("""
+            SELECT t.batch,t.position,t.body,b.theme FROM trial_texts t
+            JOIN trial_batches b ON b.id=t.batch ORDER BY b.rowid DESC,t.position"""):
+        name = f"trial-{batch}-{pos}"
+        key = manuscripts.version(name + text)
+        vote, note = votes.get(key, (0, ""))
+        yield dict(key=key, draft=name, batch=batch, title=f"{theme[:32]} ・ 試作 {pos}",
+                   text=text, vote=vote, note=note)
     docs = [manuscripts.document(p) for p in folder.glob("episode-*.md")
             if manuscripts.NAME.fullmatch(p.name) and p.is_file() and not p.is_symlink()]
     for doc in sorted(docs, key=lambda d: d["date"], reverse=True):

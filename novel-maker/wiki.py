@@ -6,7 +6,7 @@ import subprocess
 from backend import manuscripts as drafts_api
 from urllib.parse import urlsplit
 
-from backend import artwork, truths, directions
+from backend import artwork, truths, directions, trials
 from backend import editor
 from backend import cli_status, ai
 from backend.ai import codex
@@ -23,6 +23,7 @@ from backend.paths import ROOT as root, IMPORT_SQL, PORTAL, SCHEMA
 data = root / "data"
 write_lock = threading.Lock()
 jobs = WritingJobs()
+trial_runner = trials.Runner()
 gemma = None
 
 
@@ -140,9 +141,10 @@ class Handler(BaseHTTPRequestHandler):
             writing = ai.is_writing(self.path, body.get("mode"))
             selected = self.headers.get("X-Writer", "" if gemma else "codex")
             remote = writing and selected == "gemma"
-            if writing and (selected not in ("codex", "gemma") or (remote and gemma is None)):
+            starting = self.path in ("/trials/start", "/trials/resume")
+            if (writing or starting) and (selected not in ("codex", "gemma") or (selected == "gemma" and gemma is None)):
                 raise ValueError("執筆モデルが変わりました。ページを再読み込みしてください。")
-            if writing and gemma is not None:
+            if writing:
                 lock = write_lock
             with lock, sqlite3.connect(data / "story.sqlite") as db:
                 db.row_factory = sqlite3.Row
@@ -150,9 +152,14 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("作品が切り替わりました。ページを再読み込みしてください。")
                 project_id = project.identifier(db) or "original"
                 route = self.path
-                if writing and jobs.busy():
+                if (writing or starting) and jobs.busy():
                     raise ValueError("執筆処理が進行中です。完了を待ってください。")
-                if route == "/writer/result":
+                if trial_runner.busy() and (writing or route.startswith(("/projects/", "/backup/")) or route == "/consult/apply"):
+                    raise ValueError("試作を一時停止し、生成中の1本が完了してから操作してください。")
+                if route.startswith("/trials/"):
+                    result = trial_runner.handle(db, data / "story.sqlite", route[8:], body, selected,
+                                                 gemma if selected == "gemma" else codex.ask)
+                elif route == "/writer/result":
                     result = jobs.poll(project_id, body.get("job"))
                 elif remote:
                     engines = ai.Engines(assistant=codex.ask, writer=gemma)

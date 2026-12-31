@@ -142,3 +142,11 @@ CREATE TABLE IF NOT EXISTS expression_votes(
     card TEXT PRIMARY KEY, vote INTEGER NOT NULL CHECK(vote IN (-1,1)), note TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS expression_master(
     id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, revision INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS trial_batches(
+    id TEXT PRIMARY KEY, theme TEXT NOT NULL, target INTEGER NOT NULL,
+    length INTEGER NOT NULL, writer TEXT NOT NULL, guidance TEXT NOT NULL,
+    variations TEXT NOT NULL, error TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS trial_texts(
+    batch TEXT NOT NULL REFERENCES trial_batches(id), position INTEGER NOT NULL,
+    body TEXT NOT NULL, PRIMARY KEY(batch, position));

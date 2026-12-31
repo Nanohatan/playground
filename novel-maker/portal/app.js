@@ -321,7 +321,7 @@ function render(){
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
- $('writerPicker').hidden=!online||!['draft','plot'].includes(section);
+ $('writerPicker').hidden=!online||!['draft','plot','feedback'].includes(section);
  updateWriter();
  if($('addDirection'))$('addDirection').onclick=()=>editDirection();
  if($('editDirection'))$('editDirection').onclick=()=>editDirection(model.directions.find(d=>d.id===arg));
@@ -336,7 +336,8 @@ function render(){
  $('consultation').hidden=!online||section!=='consult';
  if(!$('consultation').hidden)openConsultation();
  $('feedbackPage').hidden=!online||section!=='feedback';
- if(!$('feedbackPage').hidden)openFeedback();
+ clearTimeout(batchTimer);
+ if(!$('feedbackPage').hidden){openFeedback();batchCommand('status')}
  bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
  if($('addPerson'))$('addPerson').onclick=()=>editPerson('');
  if($('editPerson'))$('editPerson').onclick=()=>editPerson(arg,tab);

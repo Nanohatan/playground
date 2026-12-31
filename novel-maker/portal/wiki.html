@@ -30,6 +30,31 @@
 <div id="view"></div>
 <section id="feedbackPage" hidden>
 <h1>評価・フィードバック</h1>
+<details class="box pad" id="trialBatch">
+<summary>試作をまとめて生成 <span id="batchBadge"></span></summary>
+<p>共通テーマを自由に解釈し、視点・描写・雰囲気・出来事・舞台から毎回3つのヒントをランダムに加えます。人物や世界設定は引き継ぎません。</p>
+<div id="batchSetup">
+<label for="batchTheme">共通テーマ</label>
+<textarea id="batchTheme" rows="2" maxlength="1000" placeholder="例　久しぶりに会った二人が、言いたいことを言えずにいる。"></textarea>
+<div class="bar">
+<label>本数 <input id="batchCount" type="number" min="1" max="100" value="100"></label>
+<label>1本の目安 <input id="batchLength" type="number" min="200" max="2000" value="800"> 字</label>
+<label><input id="batchGuide" type="checkbox"> 適用中の表現マスターも使う</label>
+</div>
+<p>選択中の執筆モデルを1本につき1回呼び出します。ブラウザを閉じてもサーバーで続きます。生成中は他の執筆や作品切り替えができません。</p>
+<button id="batchStart">生成を開始</button>
+</div>
+<p id="batchInfo"></p>
+<progress id="batchProgress" aria-label="試作の生成進捗" hidden></progress>
+<div class="bar">
+<button id="batchPause" class="secondary" hidden>この1本で一時停止</button>
+<button id="batchResume" hidden>続きから再開</button>
+<button id="batchFinish" class="secondary" hidden>ここまでで終了</button>
+<button id="batchRead" hidden>完成分を評価する</button>
+</div>
+<output id="batchStatus" role="status"></output>
+</details>
+
 <p>試作を1本ずつ全文で表示します。途中でも左で「なし」、右で「あり」。スキップすると評価を変えずに次へ進みます。</p>
 <div id="feedbackGrid">
 <section class="box pad">
