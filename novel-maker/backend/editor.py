@@ -84,6 +84,9 @@ def action(root, db, route, payload, *, engines=None):
         return edit_character(db, payload, create=True)
     if route == "/character/save":
         return edit_character(db, payload)
+    if route.startswith("/feedback/"):
+        from backend import feedback
+        return feedback.handle(root, db, route, payload, engines.assistant)
     if route.startswith("/draft/"):
         from backend import manuscripts
         return manuscripts.handle(root, db, route, payload, story_ask)

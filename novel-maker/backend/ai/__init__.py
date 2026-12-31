@@ -25,6 +25,9 @@ class Engines:
         else:
             raise ValueError("AIの用途が未登録です。")
         generate = self.writer if writing else self.assistant
+        if writing:
+            from backend import feedback
+            prompt = feedback.guidance(db) + prompt
         return generate(guidance(truths.canon(db), directions.context(db, scope)) + prompt)
 
 

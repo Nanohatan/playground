@@ -10,6 +10,7 @@ const grid=(main,side)=>'<div class="grid"><div class="stack">'+main+'</div><asi
 const date=d=>d?new Date(d).toLocaleDateString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit'}):'未登録';
 const unique=items=>[...new Set(items)];
 const paths={
+ feedback:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
  directions:'M5 21V3m0 1h13l-3 4 3 4H5',
  truths:'M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6Z M8 12l3 3 5-6',
  art:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0 0 .1',
@@ -28,7 +29,7 @@ const paths={
  book:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15'
 };
 const icon=id=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
-const menus={home:'ホーム',people:'登場人物',world:'世界設定',truths:'絶対の真実',art:'コンセプトアート',graph:'相関図',consult:'作品相談',directions:'展開方針',plot:'プロット',draft:'原稿',style:'文体',history:'変更履歴'};
+const menus={home:'ホーム',people:'登場人物',world:'世界設定',truths:'絶対の真実',art:'コンセプトアート',graph:'相関図',consult:'作品相談',directions:'展開方針',plot:'プロット',draft:'原稿',feedback:'評価・フィードバック',style:'文体',history:'変更履歴'};
 const tabs={summary:'概要',voice:'話し方',relations:'人物関係',events:'作中の出来事',sources:'出典',history:'変更履歴'};
 const rename={'基本性格':'性格','小ネタ':'補足情報','作中の動向':'作中の出来事','作中の記録':'関連する記述','過去の記録':'変更履歴','未確認':'未登録'};
 const label=k=>Object.hasOwn(rename,k)?rename[k]:k;
@@ -311,6 +312,7 @@ function render(){
   html='';
  }else if(isDetail)html=detail(arg,tab);
  else if(section==='world'||section==='people')html=library(section==='people');
+ else if(section==='feedback')html=online?'':empty('サーバーで開いてください。');
  else if(section==='draft')html=draftPage(arg);
  else if(section==='directions')html=directionPage(arg);
  else if(section==='truths')html=truthPage(arg);
@@ -333,6 +335,8 @@ function render(){
  document.querySelectorAll('[data-art-id]').forEach(b=>b.onclick=()=>openArt(model.art.find(a=>a.id===b.dataset.artId)));
  $('consultation').hidden=!online||section!=='consult';
  if(!$('consultation').hidden)openConsultation();
+ $('feedbackPage').hidden=!online||section!=='feedback';
+ if(!$('feedbackPage').hidden)openFeedback();
  bindWriter(online&&section==='draft'&&model.drafts.find(d=>d.id===arg&&d.episode));
  if($('addPerson'))$('addPerson').onclick=()=>editPerson('');
  if($('editPerson'))$('editPerson').onclick=()=>editPerson(arg,tab);
@@ -429,7 +433,7 @@ async function manageBackup(action){
  if(fresh&&!title){status.textContent='新しい作品名を入力してください。';$('freshTitle').focus();return}
  const replace=fresh||action==='reset'||action==='restore';
  if(replace){
-  if(pendingDraft()||dirty||styleDirty||worldDirty){status.textContent='未保存の原稿、プロット、文体、世界設定を先に確認してください。';return}
+  if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()){status.textContent='未保存の原稿、プロット、文体、世界設定、表現マスターを先に確認してください。';return}
   const message=fresh?'「'+model.title+'」から空の新作「'+title+'」に切り替えます。設定・原稿・プロット・文体は引き継ぎません。':action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
    snapshotLabel(list.value)+(/-(plan|undo)\.sqlite$/.test(list.value)?' のDBと対象原稿に戻します。':' のDBに戻します。')+'DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
   if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
@@ -491,7 +495,7 @@ async function changeProject(action,item){
  const status=$('projectStatus');
  if(switching)return;
  if(!item.title){status.textContent='作品名を入力してください。';return}
- if(pendingDraft()||dirty||styleDirty||worldDirty){status.textContent='未保存の原稿、プロット、文体、世界設定を確認してください。';return}
+ if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()){status.textContent='未保存の原稿、プロット、文体、世界設定、表現マスターを確認してください。';return}
  const verb=action==='create'?'を新規作成します':'に切り替えます';
  if(!confirm('「'+item.title+'」'+verb+'。未保存の入力や試作は失われます。続けますか？'))return;
  switching=true;status.textContent='作品を開いています…';

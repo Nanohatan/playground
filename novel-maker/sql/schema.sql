@@ -137,3 +137,8 @@ CREATE TABLE IF NOT EXISTS direction_people(
     entity_id INTEGER NOT NULL REFERENCES entities(id),
     PRIMARY KEY(direction_id,entity_id)
 );
+
+CREATE TABLE IF NOT EXISTS expression_votes(
+    card TEXT PRIMARY KEY, vote INTEGER NOT NULL CHECK(vote IN (-1,1)), note TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS expression_master(
+    id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, revision INTEGER NOT NULL);

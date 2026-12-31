@@ -282,3 +282,17 @@ button.trashAction{color:var(--removed)}
 
 #plotPeople input{width:auto;margin:0}
 #plotPeople label{min-height:32px;cursor:pointer}
+#feedbackGrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}
+#feedbackGrid select{min-width:0;max-width:100%}
+#sampleDraft{flex:1}
+#feedbackGrid textarea{width:100%;margin:8px 0}
+#samplePassage{touch-action:pan-y pinch-zoom;font:18px/1.95 "Yu Mincho",serif;min-height:160px;display:grid;align-content:center;overflow-wrap:anywhere;border-block:1px solid var(--line);margin:12px 0;padding:18px 6px;white-space:pre-wrap}
+#voteCounts{scroll-margin-top:74px}
+#voteDock{position:sticky;bottom:0;z-index:2;background:var(--panel);border-top:1px solid var(--line);padding:6px 0 max(8px,env(safe-area-inset-bottom))}
+#voteDock .bar{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px;margin:4px 0}
+#voteDock .bar button{min-height:46px;padding:6px 2px}
+#voteDock summary{cursor:pointer;font-size:14px}
+#voteDock textarea{max-height:20dvh}
+#samplePassage{display:block;user-select:text}
+#feedbackStatus:not(:empty){display:block;position:sticky;bottom:10px;background:Canvas;color:CanvasText;border:1px solid var(--line);padding:10px}
+@media(max-width:850px){#feedbackGrid{grid-template-columns:minmax(0,1fr)}}

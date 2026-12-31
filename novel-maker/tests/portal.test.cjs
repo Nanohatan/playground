@@ -26,6 +26,7 @@ function load(html,model) {
 }
 const html=fs.readFileSync(base+'portal/wiki.html','utf8')
  .replace('__FORMS__',fs.readFileSync(base+'portal/edit.html','utf8'))
+ .replace('__FEEDBACK__',fs.readFileSync(base+'portal/feedback.js','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))
@@ -415,4 +416,36 @@ test('プロットで執筆をCLIに切り替え、原稿でも選択を維持�
  e.writerChoice.value='gemma';e.writerChoice.onchange();
  await win.portalRequest('/outline/write');
  assert.deepEqual(sent,['codex','gemma']);
+});
+test('試作の左右スワイプ、縦スクロール、取り消しと提案の確認',async()=>{
+ const {visit,elements:e,win}=load(html,data);
+ const votes=[];
+ win.fetch=async(url,{body})=>{
+  if(url==='/feedback/vote')votes.push(JSON.parse(body).vote);
+  return {ok:true,json:async()=>url==='/feedback/load'?{cards:['朝','昼'].map((text,i)=>({text,key:i,draft:'a',number:i+1,episode:1,vote:0,note:''})),body:'',revision:0}:{body:'説明を抑える'}};
+ };
+ visit('#/feedback');await new Promise(resolve=>setImmediate(resolve));
+ const area=e.samplePassage;
+ const swipe=(x,y)=>{
+  area.onpointerdown({pointerId:1,isPrimary:true,button:0,currentTarget:{setPointerCapture(){}},clientX:0,clientY:0});
+  return area.onpointerup({pointerId:1,clientX:x,clientY:y});
+ };
+ assert.equal(area.textContent,'朝');
+ e.voteSkip.onclick();
+ assert.equal(area.textContent,'昼');
+ e.voteSkip.onclick();
+ assert.equal(area.textContent,'朝');
+ assert.deepEqual(votes,[]);
+ await swipe(70,150);await swipe(90,0);
+ assert.equal(area.textContent,'昼');
+ e.voteSkip.onclick();
+ assert.equal(e.sampleArea.hidden,true);
+ e.resumeSample.onclick();
+ assert.equal(area.textContent,'昼');
+ await swipe(-80,10);await e.undoVote.onclick();
+ assert.deepEqual(votes,[1,-1,0]);
+ assert.equal(area.textContent,'昼');
+ await e.suggestMaster.onclick();
+ assert.equal(e.masterBody.value,'説明を抑える');
+ assert.match(e.masterState.textContent,/未適用/);
 });

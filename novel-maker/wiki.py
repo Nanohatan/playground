@@ -75,7 +75,7 @@ def render(db, directory=None, embed=False):
                    drafts=manuscripts(db, directory))
     template = (PORTAL / "wiki.html").read_text()
     for key, path in (("FORMS", "edit.html"), ("CSS", "layout.css"),
-                      ("EDITOR", "editor.js"), ("WRITER", "writer.js"), ("ANALYSIS", "analysis.js"), ("CONSULT", "consult.js"), ("DIRECTIONS", "directions.js"), ("APP", "app.js")):
+                      ("FEEDBACK", "feedback.js"), ("EDITOR", "editor.js"), ("WRITER", "writer.js"), ("ANALYSIS", "analysis.js"), ("CONSULT", "consult.js"), ("DIRECTIONS", "directions.js"), ("APP", "app.js")):
         template = template.replace("__"+key+"__", (PORTAL / path).read_text())
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 

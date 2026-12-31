@@ -123,7 +123,7 @@ function suggest(mode){
  });
 }
 $('alternatives').onclick=()=>suggest('next');$('sequence').onclick=()=>suggest('sequence');
-window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty||worldDirty){e.preventDefault();e.returnValue=''}};
+window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()){e.preventDefault();e.returnValue=''}};
 $('file').onchange=async()=>{
  const file=$('file').files[0];if(!file)return;
  $('sample').value=(await file.slice(0,140000).text()).slice(0,30000);

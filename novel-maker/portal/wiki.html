@@ -28,6 +28,42 @@
 <p id="writerNotice" hidden>執筆は Gemma 4 E2B IT（Colab）です。試し書き・本稿生成・推敲では本文や設定などの執筆資料を Colab に送ります。相談は Codex が担当します。</p>
 </div>
 <div id="view"></div>
+<section id="feedbackPage" hidden>
+<h1>評価・フィードバック</h1>
+<p>試作を1本ずつ全文で表示します。途中でも左で「なし」、右で「あり」。スキップすると評価を変えずに次へ進みます。</p>
+<div id="feedbackGrid">
+<section class="box pad">
+<div class="bar"><select id="sampleDraft" aria-label="試作を選ぶ"></select>
+<select id="sampleFilter" aria-label="判定で絞り込む"><option value="0">未評価</option><option value="1">あり</option><option value="-1">なし</option><option value="all">すべて</option></select></div>
+<p id="voteCounts" aria-live="polite"></p>
+<button id="resumeSample" class="secondary" hidden>試作の評価に戻る</button>
+<div id="sampleArea">
+<a id="sampleSource"></a>
+<div id="samplePassage"></div>
+<div id="voteDock">
+<details id="voteDetails"><summary>理由を入力（任意）</summary>
+<textarea id="voteNote" maxlength="400" rows="2" placeholder="例　会話の間が自然" aria-label="評価の理由"></textarea>
+</details>
+<div class="bar"><button id="voteNo" class="secondary">← なし</button><button id="voteSkip" class="ghost">スキップ</button><button id="voteYes">あり →</button></div>
+<button id="voteClear" class="ghost">未評価に戻す</button>
+</div>
+</div>
+<p id="noSample"></p>
+<button id="undoVote" class="secondary" hidden>直前の評価を取り消す</button>
+</section>
+<section class="box pad">
+<h2>表現マスター</h2>
+<p>作品全体の「あり」「なし」から、理由のあるものを優先して各20本までの原稿全文と理由を Codex に送ります。</p>
+<button id="suggestMaster" class="secondary">評価から執筆指針を提案</button>
+<p>内容を編集して適用すると、次回の試し書き・本稿生成・推敲に使います。空欄で適用すると解除できます。</p>
+<textarea id="masterBody" rows="12" maxlength="3000" aria-label="表現マスターの編集" placeholder="提案を生成するか、ここに執筆指針を入力"></textarea>
+<div class="bar"><button id="saveMaster">執筆に適用</button><button id="restoreMaster" class="ghost">編集を破棄</button></div>
+<p id="masterState"></p>
+</section>
+</div>
+<output id="feedbackStatus" role="status"></output>
+</section>
+
 <section id="consultation" hidden>
 <div class="section-title"><h1>作品相談</h1><div class="row"><select id="threadList" aria-label="相談履歴"></select><button id="newThread" class="secondary">＋ 新しい相談</button></div></div>
 <div id="consultGrid">
@@ -216,6 +252,7 @@
 const $=id=>document.getElementById(id);
 let model=JSON.parse($('payload').textContent);
 let styleDirty=false;
+__FEEDBACK__
 __EDITOR__
 __WRITER__
 __ANALYSIS__
