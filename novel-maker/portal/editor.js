@@ -98,14 +98,14 @@ function loadPlan(){
   $('heading').textContent='第'+episode+'話';$('goal').value=data.goal;
   $('state').textContent=revision?'保存済み':'新規';
   $('command').textContent='保存後の執筆コマンド　python rewrite.py --episode '+episode+' --outline';
-  $('planner').hidden=false;$('options').replaceChildren();drawPlan();
+  $('planner').hidden=false;drawEpisodeContext();$('options').replaceChildren();drawPlan();
  });
 }
 function plan(){return {episode,revision,goal:$('goal').value,people:[...plotPeople],events}}
 $('loadPlan').onclick=loadPlan;$('goal').oninput=changed;
 $('manual').onclick=()=>add([{title:'',trigger:'',action:'',change:''}]);
 $('savePlan').onclick=()=>run('/outline/save',plan(),data=>{
- model.plans[episode]=JSON.parse(JSON.stringify(plan()));indexData();revision=data.revision;dirty=false;$('state').textContent='保存済み';
+ model.plans[episode]=JSON.parse(JSON.stringify(plan()));indexData();revision=data.revision;dirty=false;drawEpisodeContext();$('state').textContent='保存済み';
  $('status').textContent='第'+episode+'話の構成を保存しました。';
 });
 function suggest(mode){
@@ -123,7 +123,7 @@ function suggest(mode){
  });
 }
 $('alternatives').onclick=()=>suggest('next');$('sequence').onclick=()=>suggest('sequence');
-window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()){e.preventDefault();e.returnValue=''}};
+window.onbeforeunload=e=>{if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()||sheetDirty){e.preventDefault();e.returnValue=''}};
 $('file').onchange=async()=>{
  const file=$('file').files[0];if(!file)return;
  $('sample').value=(await file.slice(0,140000).text()).slice(0,30000);

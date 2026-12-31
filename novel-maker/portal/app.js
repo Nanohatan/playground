@@ -306,6 +306,7 @@ function render(){
  }else if(page==='consult'){
   html=online?'':title('作品相談')+empty('相談にはローカルサーバーを起動してください。');
  }else if(page==='plot'){
+  plotPage(arg?'episode':plotMode);
   const n=Number(arg)||episode||get('episode',0)||Math.max(1,...Object.keys(model.plans));
   if(episode!==n){$('episode').value=n;loadPlan()}
  }else if(page==='style'){
@@ -321,7 +322,7 @@ function render(){
  else if(section==='history')html=title('変更履歴')+box('設定の変更',historyList());
  else html=home();
  $('view').innerHTML=html;
- $('writerPicker').hidden=!online||!['draft','plot','feedback'].includes(section);
+ $('writerPicker').hidden=!online||!['draft','plot','feedback'].includes(section)||(section==='plot'&&plotMode==='sheet');
  updateWriter();
  if($('addDirection'))$('addDirection').onclick=()=>editDirection();
  if($('editDirection'))$('editDirection').onclick=()=>editDirection(model.directions.find(d=>d.id===arg));
@@ -434,7 +435,7 @@ async function manageBackup(action){
  if(fresh&&!title){status.textContent='新しい作品名を入力してください。';$('freshTitle').focus();return}
  const replace=fresh||action==='reset'||action==='restore';
  if(replace){
-  if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()){status.textContent='未保存の原稿、プロット、文体、世界設定、表現マスターを先に確認してください。';return}
+  if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()||sheetDirty){status.textContent='未保存の原稿、全体構成、プロット、文体、世界設定、表現マスターを先に確認してください。';return}
   const message=fresh?'「'+model.title+'」から空の新作「'+title+'」に切り替えます。設定・原稿・プロット・文体は引き継ぎません。':action==='reset'?'人物・世界設定・相関図と設定履歴を初期データに戻します。原稿・プロット・あらすじは残ります。':
    snapshotLabel(list.value)+(/-(plan|undo)\.sqlite$/.test(list.value)?' のDBと対象原稿に戻します。':' のDBに戻します。')+'DB内の本文・プロット・あらすじ・設定履歴も置き換わります。';
   if(!confirm(message+'\n現在のDBを自動保存した後、画面を再読み込みします。未保存の入力は失われます。続けますか？'))return;
@@ -496,7 +497,7 @@ async function changeProject(action,item){
  const status=$('projectStatus');
  if(switching)return;
  if(!item.title){status.textContent='作品名を入力してください。';return}
- if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()){status.textContent='未保存の原稿、プロット、文体、世界設定、表現マスターを確認してください。';return}
+ if(pendingDraft()||dirty||styleDirty||worldDirty||pendingMaster()||sheetDirty){status.textContent='未保存の原稿、全体構成、プロット、文体、世界設定、表現マスターを確認してください。';return}
  const verb=action==='create'?'を新規作成します':'に切り替えます';
  if(!confirm('「'+item.title+'」'+verb+'。未保存の入力や試作は失われます。続けますか？'))return;
  switching=true;status.textContent='作品を開いています…';

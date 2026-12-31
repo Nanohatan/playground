@@ -20,7 +20,7 @@ class Engines:
             scope = "consult"
         elif route == "/draft/chat" or writing:
             scope = "writing"
-        elif route.startswith("/analysis/") or route in ("/outline/suggest", "/outline/preview"):
+        elif route.startswith(("/structure/", "/analysis/")) or route in ("/outline/suggest", "/outline/preview"):
             scope = "planning"
         else:
             raise ValueError("AIの用途が未登録です。")

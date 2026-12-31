@@ -150,3 +150,6 @@ CREATE TABLE IF NOT EXISTS trial_batches(
 CREATE TABLE IF NOT EXISTS trial_texts(
     batch TEXT NOT NULL REFERENCES trial_batches(id), position INTEGER NOT NULL,
     body TEXT NOT NULL, PRIMARY KEY(batch, position));
+
+CREATE TABLE IF NOT EXISTS story_structure(
+    id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, body TEXT NOT NULL);

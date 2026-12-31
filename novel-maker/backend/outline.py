@@ -1,7 +1,7 @@
 """Episode plans are drafts, separate from canonical scenes and facts."""
 import json
 import sqlite3
-from backend import materials, project
+from backend import materials, project, structure
 
 
 FIELDS = ("title", "trigger", "action", "change")
@@ -48,7 +48,7 @@ def for_writing(root, episode):
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='outlines'").fetchone():
             raise SystemExit("執筆室でアウトラインを先に保存してください。")
         plan = read(db, episode)
-        refs = references(db, plan.get("people", []))
+        refs = references(db, plan.get("people", [])) | structure.for_episode(db, episode)
     if not plan["events"]:
         raise SystemExit(f"第{episode}話のアウトラインが未登録です。")
     return "【今回の構成・採用順を守る】\n" + json.dumps(
@@ -67,7 +67,7 @@ def handle(root, db, route, payload, ask):
         raise ValueError("狙いは2000文字以内で指定してください。")
     events = validate(payload.get("events"))
     people = payload.get("people", [])
-    refs = references(db, people)
+    refs = references(db, people) | structure.for_episode(db, episode)
     if route == "/outline/write":
         return write_choice(root, db, payload, ask, episode, goal, refs)
     if route == "/outline/preview":

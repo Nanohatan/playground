@@ -113,6 +113,9 @@ def action(root, db, route, payload, *, engines=None):
             raise ValueError("あらすじは5000文字以内にしてください。")
         db.execute("INSERT OR REPLACE INTO project_info VALUES(1,?)", (synopsis,))
         return {"ok": True}
+    if route.startswith("/structure/"):
+        from backend import structure
+        return structure.handle(root, db, route, payload, story_ask)
     if route.startswith("/outline/"):
         from backend import outline
         return outline.handle(root, db, route, payload, story_ask)

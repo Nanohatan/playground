@@ -27,6 +27,7 @@ function load(html,model) {
 const html=fs.readFileSync(base+'portal/wiki.html','utf8')
  .replace('__FORMS__',fs.readFileSync(base+'portal/edit.html','utf8'))
  .replace('__FEEDBACK__',fs.readFileSync(base+'portal/feedback.js','utf8'))
+ .replace('__STRUCTURE__',fs.readFileSync(base+'portal/structure.js','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))
@@ -468,4 +469,34 @@ test('共通テーマで試作を作り、生成した一組だけ評価する',
  await e.batchRead.onclick();
  assert.equal(e.samplePassage.textContent,'駅に着いた。');
  assert.equal(e.sampleDraft.value,batch.id);
+});
+test('15ビートの話数割当、提案の採用、保存後の各話への連携',async()=>{
+ const structure={revision:0,total:10,core:['','','',''],beats:Array.from({length:15},()=>({start:0,end:0,text:''}))};
+ const beatInfo=structure.beats.map((_,i)=>['構成'+i,i===0?'0〜1%':'50%','問い']);
+ const {visit,elements:e,win}=load(html,{...data,structure,beatInfo,coreLabels:['望み','恐れ','主題','見どころ']});
+ visit('#/plot');await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(e.sheetPage.hidden,false);
+ assert.equal(e.beatTrack.children.length,15);
+ e.beatStart.value='1';e.beatStart.oninput();
+ e.beatText.value='冒頭の場面';e.beatText.oninput();
+ e.mapBeats.onclick();
+ assert.equal(e.beatStart.value,1);
+ e.beatNext.onclick();assert.equal(e.beatStart.value,5);
+ let saved;
+ win.fetch=async(url,{body})=>{
+  if(url==='/structure/save')saved=JSON.parse(body);
+  return {ok:true,json:async()=>url==='/structure/save'?{...saved,revision:1}:{items:[{id:2,text:'主題の場面'}]}};
+ };
+ await e.beatSuggest.onclick();
+ assert.equal(e.beatText.value,'');
+ e.sheetResults.children.at(-1).onclick();
+ assert.equal(e.beatText.value,'主題の場面');
+ await e.saveSheet.onclick();
+ assert.equal(saved.beats[0].text,'冒頭の場面');
+ e.episodeTab.onclick();
+ assert.equal(e.activeBeats.children.length,1);
+ assert.equal(e.activeBeats.children[0].children[1].textContent,'冒頭の場面');
+ e.trialTab.onclick();
+ assert.equal(e.trial.hidden,false);
+ assert.equal(e.episodeEvents.hidden,true);
 });

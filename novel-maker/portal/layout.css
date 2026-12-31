@@ -302,3 +302,61 @@ button.trashAction{color:var(--removed)}
 #trialBatch input[type=number]{width:88px}
 #trialBatch input[type=checkbox]{width:auto}
 #batchBadge{font-weight:400;color:var(--sub)}
+
+/* Plot workspace */
+#forms #outline{max-width:1320px}
+.plotNav{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:12px 0}
+.plotNav button{padding:10px 3px;border-radius:0;background:none;color:var(--sub);border:0;border-bottom:3px solid transparent}
+.plotNav [aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+.sheetHead{flex-wrap:wrap;gap:4px}
+#sheetState,#beatCount,#beatPos,#corePanel summary span{font-size:13px;font-weight:400;color:var(--sub)}
+#beatTrack{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;margin:4px 0 16px}
+#beatTrack button,#beatList button{background:var(--soft);color:var(--sub);font-variant-numeric:tabular-nums}
+#beatTrack button{padding:6px 0;font-size:13px}
+#beatTrack button:nth-child(5),#beatTrack button:nth-child(12){margin-right:7px}
+#beatTrack .filled{color:var(--added);border-bottom:3px solid var(--added)}
+#beatTrack [aria-pressed=true]{background:var(--blue);color:var(--panel)}
+#corePanel,#beatInspector,#beatList,#sheetResults{border:1px solid var(--line);border-radius:var(--r);min-width:0}
+#corePanel{padding:12px 16px}
+#corePanel summary{font-weight:600;cursor:pointer}
+#coreFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+#coreFields textarea{margin-top:4px;line-height:1.5}
+#corePanel .bar{margin:6px 0}
+#corePanel .bar :is(label,small),#outline .sheetActions small{margin:0}
+#outline input[type=number]{width:95px}
+#beatWorkspace{display:grid;grid-template-columns:minmax(295px,35%) minmax(0,1fr);gap:16px;align-items:start}
+#beatList h3{padding:10px 14px;font-size:14px;background:var(--soft)}
+#beatList button{display:grid;width:100%;border:0;border-left:3px solid transparent;border-radius:0;text-align:left;grid-template-columns:23px minmax(0,1fr) auto;background:var(--panel);padding:10px;gap:3px 7px}
+#beatList strong{color:var(--text)}
+#beatList button span{font-size:12px}
+#beatList button.filled span:last-of-type{color:var(--added)}
+#beatList button:hover,#beatList [aria-pressed=true]{background:var(--hover)}
+#beatList [aria-pressed=true]{border-left-color:var(--blue)}
+#beatList button small{grid-column:2/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-weight:400}
+#beatInspector{padding:18px;position:sticky;top:74px}
+#beatAct{color:var(--blue);font-weight:600}
+#beatInspector h2{font-size:21px;margin-top:8px}
+#beatInspector #beatQuestion{color:var(--text);line-height:1.8}
+#beatPair,#activeBeats>div{background:var(--soft);padding:8px 12px;margin:10px 0 16px;border-radius:var(--r);white-space:pre-wrap}
+#beatPair p{margin:3px 4px}
+#sheetResults{padding:14px;margin:10px 0;max-height:60vh;overflow:auto;scroll-margin-top:74px}
+#sheetResults p{white-space:pre-wrap;color:var(--text)}
+.beatProposal{display:flex;align-items:start;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.beatProposal input{width:18px;height:18px;flex:none;accent-color:var(--blue)}
+#sheetStatus:not(:empty){position:sticky;top:62px;z-index:2;display:block;padding:10px;background:var(--hover);margin-bottom:10px}
+#trial,#beatInspector,#beatWorkspace{scroll-margin-top:76px}
+#episodePage{max-width:980px;margin:auto}
+#savedEpisodes{max-width:min(360px,100%)}
+@media(max-width:1000px){#beatWorkspace{grid-template-columns:1fr}#beatList{max-height:275px;overflow:auto}#beatInspector{position:static}}
+@media(max-width:760px){
+ #forms #outline{padding:12px}
+ .plotNav{gap:0;justify-content:space-between}
+ .plotNav button{font-size:13px;padding-inline:0}
+ #beatTrack{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #beatTrack button:nth-child(n){margin:0}
+ #coreFields{grid-template-columns:1fr}
+ #beatInspector{padding:12px}
+ #beatInspector textarea,#corePanel textarea{font-size:16px}
+ #beatList button{font-size:13px}
+ .sheetHead .bar{margin-block:5px}
+}

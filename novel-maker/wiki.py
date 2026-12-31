@@ -6,7 +6,7 @@ import subprocess
 from backend import manuscripts as drafts_api
 from urllib.parse import urlsplit
 
-from backend import artwork, truths, directions, trials
+from backend import structure, artwork, truths, directions, trials
 from backend import editor
 from backend import cli_status, ai
 from backend.ai import codex
@@ -71,12 +71,12 @@ def render(db, directory=None, embed=False):
                  for r in db.execute("SELECT name,jpeg FROM portraits JOIN entities ON entities.id=entity_id")}
     payload = dict(writer="gemma" if gemma else "codex", writerModel="Gemma 4 E2B IT · Colab" if gemma else cli_status.MODEL, directions=directions.read(db), directionOptions=directions.OPTIONS, truths=truths.read(db), art=artwork.catalog(db, embed), portraits=portraits, editToken=editor.snapshot(db)[0], cliModel=cli_status.MODEL, projectId=project.identifier(db), title=title[0] if title else "無題の作品", rows=[dict(r) for r in rows],
                    relationships=relations.read(db), **relations.catalog(db),
-                   logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
+                   structure=structure.read(db), beatInfo=structure.BEATS, coreLabels=structure.CORE, logs=logs, plans=plans, synopsis=synopsis[0] if synopsis else "",
                    notes=notes.read_text() if notes and notes.is_file() else "",
                    drafts=manuscripts(db, directory))
     template = (PORTAL / "wiki.html").read_text()
     for key, path in (("FORMS", "edit.html"), ("CSS", "layout.css"),
-                      ("FEEDBACK", "feedback.js"), ("EDITOR", "editor.js"), ("WRITER", "writer.js"), ("ANALYSIS", "analysis.js"), ("CONSULT", "consult.js"), ("DIRECTIONS", "directions.js"), ("APP", "app.js")):
+                      ("FEEDBACK", "feedback.js"), ("STRUCTURE", "structure.js"), ("EDITOR", "editor.js"), ("WRITER", "writer.js"), ("ANALYSIS", "analysis.js"), ("CONSULT", "consult.js"), ("DIRECTIONS", "directions.js"), ("APP", "app.js")):
         template = template.replace("__"+key+"__", (PORTAL / path).read_text())
     return template.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
 
