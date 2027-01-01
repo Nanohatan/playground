@@ -33,7 +33,7 @@ async function saveText(s){
 function loadWriter(doc){
  if(current&&current.id!==doc?.id&&!current.error)saveText(current);
  $('writer').hidden=!doc;
- if(!doc){current=null;return}
+ if(!doc){vn.close();current=null;return}
  if(!sessions.has(doc.id))sessions.set(doc.id,{id:doc.id,episode:doc.episode,text:doc.body,saved:doc.body,
   version:doc.version,revision:0,refs:{body:true,history:true,names:[],previous:[]},turns:[],question:''});
  const s=sessions.get(doc.id);
@@ -41,12 +41,13 @@ function loadWriter(doc){
   $('prose').value=s.text;$('question').value=s.question;
  }
  current=s;
+ vn.open(s);
  $('prose').classList.toggle('serif',$('serif').checked);
  $('writingTitle').textContent=draftTitle(doc);
  writerState(s);drawChat(s);selectionCount();referenceSummary();$('mentions').hidden=true;
 }
 $('prose').oninput=()=>{
- const s=current;s.revision++;s.text=$('prose').value;writerState(s);selectionCount();
+ const s=current;s.revision++;s.text=$('prose').value;vn.edited();writerState(s);selectionCount();
  clearTimeout(s.timer);
  if(!s.error)s.timer=setTimeout(()=>saveText(s),900);
 };
@@ -61,6 +62,7 @@ async function createDraft(episode,title,body,source){
  try{
   const doc=await portalRequest('/draft/create',{episode,title,body});
   updateDraft(doc);
+  vn.created(doc,source);
   if(source&&source.text===body){
    clearTimeout(source.timer);source.text=source.saved;source.error='';
    sessions.delete(source.id);
@@ -70,7 +72,7 @@ async function createDraft(episode,title,body,source){
  }catch(e){status.textContent=e.message}
  finally{button.disabled=false}
 }
-$('createDraft').onclick=()=>createDraft(Number($('draftNumber').value),$('draftName').value,'');
+$('createDraft').onclick=()=>createDraft(Number($('draftNumber').value),$('draftName').value,vn.template());
 $('saveCopy').onclick=()=>createDraft(current.episode,'',current.text,current);
 function bindWriter(doc){
  loadWriter(doc);
@@ -80,7 +82,7 @@ function bindWriter(doc){
  for(const b of document.querySelectorAll('[data-remove-draft]'))b.onclick=()=>removeDraft(b.dataset.removeDraft);
  if($('startDraft'))$('startDraft').onclick=()=>{
   $('draftNumber').value=1+Math.max(0,...model.drafts.map(d=>d.episode||0));
-  $('draftName').value='';$('draftError').textContent='';$('newDraft').showModal();
+  $('vnNew').value='novel';$('vnNew').onchange();$('draftName').value='';$('draftError').textContent='';$('newDraft').showModal();
  };
 }
 function drawChat(s){
@@ -124,6 +126,7 @@ async function sendQuestion(){
 $('sendQuestion').onclick=sendQuestion;
 $('clearChat').onclick=()=>{current.turns=[];drawChat(current)};
 $('toggleConsult').onclick=()=>{
+ if(vn.toggleChat())return;
  const hidden=$('consult').hidden=!$('consult').hidden;
  $('splitter').hidden=hidden;
  $('toggleConsult').textContent=hidden?'相談を開く':'相談を閉じる';
@@ -150,7 +153,7 @@ function selectionCount(){
  const text=field.value.slice(field.selectionStart,field.selectionEnd);
  $('selectionCount').textContent=text?Array.from(text).length+'文字を選択':'本文を選択して相談・推敲';
 }
-for(const event of ['onselect','onkeyup','onmouseup'])$('prose')[event]=selectionCount;
+for(const event of ['onselect','onkeyup','onmouseup'])$('prose')[event]=()=>{selectionCount();vn.caret()};
 function attachSelection(mode){
  const field=$('prose'),start=field.selectionStart,end=field.selectionEnd;
  const text=field.value.slice(start,end);

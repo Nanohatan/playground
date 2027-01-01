@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: blob:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
 <title>ホーム</title>
 <style>__CSS__</style>
 </head>
@@ -116,7 +116,7 @@
 </dialog>
 </div></section>
 <section id="writer" hidden>
-<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><button id="deleteDraft" class="secondary trashAction">削除</button><button id="reviewDraft">原稿レビュー</button><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
+<div class="row writerBar"><a href="#/draft">‹ 原稿一覧</a><strong id="writingTitle"></strong><select id="vnMode" aria-label="執筆モード"><option value="novel">小説</option><option value="game">ゲームシナリオ</option></select><button id="deleteDraft" class="secondary trashAction">削除</button><button id="reviewDraft">原稿レビュー</button><button id="toggleConsult" class="secondary">相談を閉じる</button></div>
 <div id="writingDesk">
 <section class="box paper">
 <div class="row"><span id="wordCount"></span><small id="saveState" role="status"></small><button id="saveText">保存</button><button class="secondary" id="saveCopy">別稿に保存</button></div>
@@ -124,6 +124,42 @@
 <textarea id="prose" maxlength="200000" aria-label="原稿本文" placeholder="本文を書き始めてください"></textarea>
 </section>
 <div id="splitter" role="separator" tabindex="0" aria-label="執筆欄の幅" aria-orientation="vertical" aria-valuemin="35" aria-valuemax="75" aria-valuenow="62"></div>
+<section id="vn" class="box" hidden aria-label="ゲームシナリオ試遊">
+<div class="row"><strong>試遊</strong>
+<select id="vnStyle" aria-label="本文の表示"><option value="adv">会話枠</option><option value="nvl">全画面蓄積</option></select>
+<select id="vnSize" aria-label="画面比率"><option value="wide">横 16:9</option><option value="tall">縦 9:16</option></select>
+<select id="vnSpeed" aria-label="文字送り"><option value="0">即時表示</option><option value="15">15字/秒</option><option value="30">30字/秒</option><option value="60">60字/秒</option></select>
+<button id="vnExpand" class="ghost">拡大</button></div>
+<div class="row"><select id="vnScenes" aria-label="場面に移動"></select>
+<button id="vnStart" class="secondary">最初から</button><button id="vnNear" class="secondary">少し前から</button></div>
+<div id="vnFrame"><div id="vnScreen" tabindex="0" role="group" aria-label="試読画面。Enterで進む">
+<img id="vnActor" hidden alt=""><div id="vnText"></div><div id="vnOptions"></div></div></div>
+<div class="row"><small id="vnInfo"></small><button class="ghost" id="vnLocate">原稿へ</button></div>
+<small id="vnFlags"></small>
+<div id="vnAlert" role="status" hidden></div>
+<div class="row"><button id="vnBack" class="secondary">戻る</button><button id="vnRoute" class="secondary">前の選択</button><button id="vnAuto" class="secondary">自動</button><button id="vnNext">次へ ▸</button></div>
+<details><summary>イベントの流れ</summary><div id="vnFlow"></div></details>
+<details><summary>書き方・素材・書き出し</summary>
+<p>空行で送り、行内の改行は保持。名前「台詞」は名前を分けて表示。## 場面ID 題名 で区切り、【メモ】は表示しません。</p>
+<p>全画面では @clear で消去。@wait 1 は1秒待ち、@hold は空画面で入力待ち。命令は各行に一つ。@trigger 発生契機 は作者用。イベント一覧からの単体試遊はフラグなしで開始します。</p>
+<pre>## start 駅
+駅員「どちらへ？」
+
+▶ 海へ → sea
+▶ 山へ → hill
+
+## sea 海
+潮の香りがした。
+@end
+
+## hill 山
+森は静かだった。
+@end</pre>
+<p>@jump ID で合流。@set 鍵 で記録、@unset 鍵 で解除。選択肢の末尾に {鍵} または {!鍵} を付けると条件付きになります。</p>
+<p>@bg 背景.png ／ @char 人物.png ／ @sound 音.wav 。none で解除。素材は端末内で開き、この原稿を閉じると解除します。</p>
+<input id="vnFiles" aria-label="試読用素材" type="file" multiple accept="image/png,image/jpeg,image/webp,audio/*"><small id="vnAssets"></small>
+<div class="row"><button id="vnExport" class="secondary">脚本を保存 (.md)</button><button id="vnAsk" class="secondary">テンポを相談</button></div>
+</details></section>
 <section id="consult" class="box">
 <div class="row"><h2>執筆相談</h2><button class="ghost" id="clearChat">履歴を消去</button></div>
 <div id="messages" role="log" aria-label="相談履歴"></div>
@@ -251,6 +287,8 @@
 <div id="trashItems"></div><output id="trashStatus" role="status"></output></dialog>
 <dialog id="newDraft"><h2>新しい原稿</h2>
 <label>話数<input id="draftNumber" type="number" min="1" max="9999"></label>
+<label>執筆モード<select id="vnNew"><option value="novel">小説</option><option value="game">ゲームシナリオ</option></select></label>
+<label id="vnTemplateRow" hidden>脚本のひな型<select id="vnTemplate"><option value="">白紙</option><option value="story">一本道の会話</option><option value="explore">探索と条件分岐</option><option value="quest">NPCと依頼</option></select></label>
 <label>題名（任意）<input id="draftName" maxlength="150"></label>
 <div class="bar"><button id="createDraft">作成</button><button class="secondary" onclick="this.closest('dialog').close()">閉じる</button></div>
 <output id="draftError"></output></dialog>
@@ -301,6 +339,7 @@ let styleDirty=false;
 __FEEDBACK__
 __EDITOR__
 __STRUCTURE__
+__VN__
 __WRITER__
 __ANALYSIS__
 __CONSULT__

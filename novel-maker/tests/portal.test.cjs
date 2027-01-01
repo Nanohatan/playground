@@ -17,7 +17,7 @@ function load(html,model) {
   for(const m of html.matchAll(/ id="([\w-]+)"/g))elements[m[1]]=new Element();
   elements.payload.textContent=JSON.stringify(model);
   const document={getElementById:id=>elements[id],documentElement:{dataset:{}},addEventListener(){},querySelectorAll:()=>[],createElement:()=>new Element()};
-  const win={document,clearTimeout,setTimeout,scrollTo(){},location:{pathname:'/',protocol:'http:',hash:''},matchMedia:()=>({matches:false}),
+  const win={document,clearTimeout,setTimeout,clearInterval,setInterval,scrollTo(){},location:{pathname:'/',protocol:'http:',hash:''},matchMedia:()=>({matches:false}),
     fetch:async()=>({ok:true,json:async()=>({events:[],goal:'',revision:0})})};
   win.window=win;
   vm.runInNewContext(html.split('<script>')[1].split('</script>')[0],win);
@@ -29,6 +29,7 @@ const html=fs.readFileSync(base+'portal/wiki.html','utf8')
  .replace('__FEEDBACK__',fs.readFileSync(base+'portal/feedback.js','utf8'))
  .replace('__STRUCTURE__',fs.readFileSync(base+'portal/structure.js','utf8'))
  .replace('__EDITOR__',fs.readFileSync(base+'portal/editor.js','utf8'))
+ .replace('__VN__',fs.readFileSync(base+'portal/vn.js','utf8'))
  .replace('__WRITER__',fs.readFileSync(base+'portal/writer.js','utf8'))
  .replace('__ANALYSIS__',fs.readFileSync(base+'portal/analysis.js','utf8'))
  .replace('__CONSULT__',fs.readFileSync(base+'portal/consult.js','utf8'))
@@ -530,4 +531,45 @@ test('一冊生成で構成を作成し、最終話の保存後にEPUB出力を�
  assert.deepEqual(requests,[['/serial/status',undefined],['/serial/step',0],['/serial/step',0],['/serial/step',1]]);
  assert.equal(e.serialBook.hidden,false);
  assert.equal(e.serialStart.disabled,true);
+});
+test('ゲームシナリオの試遊、分岐、巻き戻し、相談、通常モードへの復帰',()=>{
+ const body='## a\n人「開ける？」\n▶ はい → b\n▶ いいえ → c\n## b\n@set 開扉\n扉が開く\n@end\n## c\n戻る\n@end';
+ const {visit,elements:e}=load(html,{...data,drafts:[{id:'a',episode:1,body}]});
+ e.vnScreen.style={};
+ visit('#/draft/a');
+ e.vnMode.value='game';e.vnMode.onchange();
+ assert.equal(e.vn.hidden,false);
+ e.vnStart.onclick();e.vnNext.onclick();
+ assert.equal(e.vnOptions.children.length,2);
+ e.vnOptions.children[0].onclick({stopPropagation(){}});
+ assert.match(e.vnFlags.textContent,/開扉/);
+ e.vnRoute.onclick();assert.equal(e.vnFlags.textContent,'');
+ e.vnOptions.children[1].onclick({stopPropagation(){}});
+ assert.equal(e.vnText.children[0].children[0].textContent,'戻る');
+ e.toggleConsult.onclick();assert.equal(e.consult.hidden,false);
+ e.toggleConsult.onclick();assert.equal(e.vn.hidden,false);
+ e.vnMode.value='novel';e.vnMode.onchange();
+ assert.equal(e.vn.hidden,true);assert.equal(e.prose.value,body);
+});
+test('新規ゲームのひな型から依頼を受けて報告する',()=>{
+ const {visit,elements:e,win}=load(html,data);
+ visit('#/draft');
+ e.vnNew.value='game';e.vnNew.onchange();
+ e.vnTemplate.value='quest';
+ const body=vm.runInNewContext('vn.template()',win);
+ assert.match(body,/@set 受注/);
+ const t=load(html,{...data,drafts:[{id:'a',episode:1,body}]});
+ t.elements.vnScreen.style={};
+ t.visit('#/draft/a');
+ const ui=t.elements;
+ ui.vnMode.value='game';ui.vnMode.onchange();
+ ui.vnStart.onclick();
+ for(const expected of ['配達を引き受ける','港へ届ける','報酬を受け取る']){
+  const b=ui.vnOptions.children[0];
+  assert.equal(b.textContent,expected);
+  b.onclick({stopPropagation(){}});
+  ui.vnNext.onclick();
+ }
+ assert.equal(ui.vnOptions.children.length,1);
+ assert.match(ui.vnFlags.textContent,/完了/);
 });
