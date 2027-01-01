@@ -551,6 +551,21 @@ test('ゲームシナリオの試遊、分岐、巻き戻し、相談、通常�
  e.vnMode.value='novel';e.vnMode.onchange();
  assert.equal(e.vn.hidden,true);assert.equal(e.prose.value,body);
 });
+test('外部で作った脚本は冒頭の明示指定で試遊を開き、手動設定を優先する',()=>{
+ const body='# 夏\r\n【ゲームシナリオ】\r\n## start\n夏\n@end';
+ const {visit,elements:e,win}=load(html,{...data,drafts:[{id:'a',episode:1,body},{id:'b',episode:2,body:'小説\n【ゲームシナリオ】'}]});
+ const prefs=new Map();
+ win.localStorage={getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)};
+ e.vnScreen.style={};
+ visit('#/draft/a');
+ assert.equal(e.vnMode.value,'game');
+ assert.equal(e.vn.hidden,false);
+ e.vnMode.value='novel';e.vnMode.onchange();
+ visit('#/draft/b');
+ assert.equal(e.vnMode.value,'novel');
+ visit('#/draft/a');
+ assert.equal(e.vnMode.value,'novel');
+});
 test('新規ゲームのひな型から依頼を受けて報告する',()=>{
  const {visit,elements:e,win}=load(html,data);
  visit('#/draft');

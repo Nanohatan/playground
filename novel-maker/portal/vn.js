@@ -201,7 +201,8 @@ const vn=(()=>{
   if(s===session)return;
   close();session=s;priorHidden=!!$('consult').hidden;
   const cfg=get(prefs(s.id),{});
-  $('vnMode').value=cfg.mode||'novel';
+  const gameSource=/^(?:# [^\n]*\r?\n)?【ゲームシナリオ】(?:\r?\n|$)/.test(s.text);
+  $('vnMode').value=cfg.mode||(gameSource?'game':'novel');
   $('vnStyle').value=cfg.style||'adv';$('vnSize').value=cfg.size||'wide';$('vnSpeed').value=cfg.speed||'0';
   layout(false);
  }
